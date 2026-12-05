@@ -50,7 +50,7 @@ export function applyPendingCreatedSessions(
   return stillPending
 }
 
-export function renderMobilePage({ locale, product, productName = 'BISHENG' }: MobilePageOptions): string {
+export function renderMobilePage({ locale, product, productName = '三云Buddy' }: MobilePageOptions): string {
   const zh = locale === 'zh'
   const safeName = productName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
   const bisheng = isBishengProduct(product)

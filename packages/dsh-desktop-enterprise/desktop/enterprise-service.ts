@@ -472,7 +472,7 @@ export class EnterpriseService {
                 code_challenge: pkce.codeChallenge,
                 code_challenge_method: 'S256',
                 state: pkce.state,
-                device_name: this.options.productName?.trim() ? this.options.productName : 'BISHENG',
+                device_name: this.options.productName?.trim() ? this.options.productName : '三云Buddy',
                 ...(this.options.desktopVersion ? { client_version: this.options.desktopVersion } : {})
               }
             })

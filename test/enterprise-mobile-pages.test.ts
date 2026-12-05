@@ -12,7 +12,7 @@ describe('enterprise mobile product name', () => {
     expect(html).toContain('<title>Example Dev</title>')
     expect(html).toContain('content="Example Dev"')
     expect(html).toContain(locale === 'zh' ? '在 Example Dev 中' : 'in Example Dev.')
-    expect(html).not.toContain('<title>BISHENG</title>')
+    expect(html).not.toContain('<title>三云Buddy</title>')
   })
   it('escapes markup in text, attributes, script and empty workspace option', () => {
     const name = `A & "<script>alert(1)</script>'s`

@@ -82,9 +82,9 @@ describe('generic release product API', () => {
   it('changes only signing display metadata and validates product URLs and names', () => {
     const common = { jsignJar: 'fixture.jar', pinFile: 'pin.txt', targetFile: 'sample.exe' }
     const defaults = buildJsignArgs(common)
-    const branded = buildJsignArgs({ ...common, name: 'Sample Desktop', url: 'https://example.org/desktop/' })
+    const branded = buildJsignArgs({ ...common, name: '三云Buddy', url: 'https://example.org/desktop/' })
     expect(branded.slice(0, 16)).toEqual(defaults.slice(0, 16))
-    expect(branded).toEqual(defaults.map(value => value === 'DSH Desktop' ? 'Sample Desktop' : value === 'https://www.dshdesktop.com' ? 'https://example.org/desktop/' : value))
+    expect(branded).toEqual(defaults.map(value => value === 'DSH Desktop' ? '三云Buddy' : value === 'https://www.dshdesktop.com' ? 'https://example.org/desktop/' : value))
     for (const name of ['', '../Product', 'Product\n', 'Product*', 'x'.repeat(81)]) expect(() => buildJsignArgs({ ...common, name })).toThrow()
     for (const url of ['http://example.org', 'https://user:secret@example.org/', 'https://example.org/?token=secret', 'https://example.org/#secret', 'file:///tmp/a', 'https://example.org/ bad']) expect(() => buildJsignArgs({ ...common, url })).toThrow()
   })

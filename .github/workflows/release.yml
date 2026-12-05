@@ -321,7 +321,7 @@ jobs:
       - name: Verify signed and notarized ${{ matrix.label }} app
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))
         run: |
-          app_path="dist/${{ matrix.app-directory }}/BISHENG.app"
+          app_path="dist/${{ matrix.app-directory }}/三云Buddy.app"
           codesign --verify --deep --strict --verbose=2 "$app_path"
           spctl --assess --type execute --verbose=4 "$app_path"
           for attempt in 1 2 3 4 5 6; do
@@ -489,7 +489,7 @@ jobs:
         if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.checks == 'extended')
         shell: pwsh
         env:
-          SMOKE_EXE: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))) && 'dist\win-unpacked\BISHENG.exe' || 'dist-dev\win-unpacked\BISHENG Dev.exe' }}
+          SMOKE_EXE: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))) && 'dist\win-unpacked\三云Buddy.exe' || 'dist-dev\win-unpacked\三云Buddy Dev.exe' }}
           SMOKE_USERDATA: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'signed' || inputs.mode == 'prerelease'))) && 'bisheng' || 'bisheng-dev' }}
         run: |
           # Run outside the checkout: otherwise Node can silently resolve a
@@ -726,7 +726,7 @@ jobs:
               --tsmode RFC3161 \
               --tsretries 3 \
               --tsretrywait 10 \
-              --name 'BISHENG' \
+              --name '三云Buddy' \
               --url https://www.dshdesktop.com \
               --verbose \
               "$installer"; then
@@ -831,7 +831,7 @@ jobs:
           "$RUNNER_TEMP/test-upload-env/bin/python3" .github/scripts/signed_test_build.py \
             --directory test-assets --target "$TEST_TARGET" \
             --version "$SIGNED_VERSION" --run-id "$GITHUB_RUN_ID" \
-            --artifact-prefix bisheng --product-name BISHENG
+            --artifact-prefix bisheng --product-name 三云Buddy
 
   publish:
     name: Publish GitHub Release
@@ -1000,7 +1000,7 @@ jobs:
             gh release create "$RELEASE_TAG" release-assets/* \
               --verify-tag \
               --notes-file "$notes" \
-              --title "BISHENG $RELEASE_TAG" \
+              --title "三云Buddy $RELEASE_TAG" \
               --repo "$GITHUB_REPOSITORY"
           fi
       - name: Mirror release assets to ModelScope
@@ -1170,7 +1170,7 @@ jobs:
               --prerelease \
               --target "$GITHUB_SHA" \
               --generate-notes \
-              --title "BISHENG $RELEASE_TAG（预发布）" \
+              --title "三云Buddy $RELEASE_TAG（预发布）" \
               --repo "$GITHUB_REPOSITORY"
           fi
       - name: Mirror pre-release assets to ModelScope

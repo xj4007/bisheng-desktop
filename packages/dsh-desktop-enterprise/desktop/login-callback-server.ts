@@ -73,7 +73,7 @@ export async function startLoginCallbackServer(options: {
   onAccepted: (result: LoginCallbackAccepted) => void
   onExpired?: () => void
 }): Promise<EnterpriseLoginCallbackServer> {
-  const productName = options.productName?.trim() ? options.productName : 'BISHENG'
+  const productName = options.productName?.trim() ? options.productName : '三云Buddy'
   let consumed = false
   let closed = false
   let flowTimer: ReturnType<typeof setTimeout> | undefined

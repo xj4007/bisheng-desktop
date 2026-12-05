@@ -23,7 +23,7 @@
     "agent"
   ],
   "dshDesktopIdentity": {
-    "productName": "BISHENG",
+    "productName": "三云Buddy",
     "userDataDirectory": "bisheng",
     "developmentUserDataDirectory": "bisheng-dev",
     "protocolScheme": "bisheng"
@@ -348,11 +348,11 @@
   },
   "build": {
     "appId": "io.bisheng",
-    "productName": "BISHENG",
+    "productName": "三云Buddy",
     "extraMetadata": {
-      "productName": "BISHENG",
+      "productName": "三云Buddy",
       "dshDesktopIdentity": {
-        "productName": "BISHENG",
+        "productName": "三云Buddy",
         "userDataDirectory": "bisheng",
         "developmentUserDataDirectory": "bisheng-dev",
         "protocolScheme": "bisheng"
@@ -618,7 +618,7 @@
     },
     "protocols": [
       {
-        "name": "BISHENG Enterprise Login",
+        "name": "三云Buddy Enterprise Login",
         "schemes": [
           "bisheng"
         ]

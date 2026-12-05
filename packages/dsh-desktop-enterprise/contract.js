@@ -51,26 +51,26 @@ function isObject(value) {
 
 function requiredString(value, field, maximum = 4096) {
   if (typeof value !== 'string' || value.length === 0 || value.length > maximum) {
-    throw new Error(`BiSheng response has an invalid ${field}.`)
+    throw new Error(`三云Buddy response has an invalid ${field}.`)
   }
   return value
 }
 
 function requiredInteger(value, field, minimum = 0) {
   if (!Number.isSafeInteger(value) || value < minimum) {
-    throw new Error(`BiSheng response has an invalid ${field}.`)
+    throw new Error(`三云Buddy response has an invalid ${field}.`)
   }
   return value
 }
 
 function requiredTimestamp(value, field) {
   const text = requiredString(value, field, 128)
-  if (!Number.isFinite(Date.parse(text))) throw new Error(`BiSheng response has an invalid ${field}.`)
+  if (!Number.isFinite(Date.parse(text))) throw new Error(`三云Buddy response has an invalid ${field}.`)
   return text
 }
 
 function identity(value, kind) {
-  if (!isObject(value)) throw new Error(`BiSheng response is missing ${kind}.`)
+  if (!isObject(value)) throw new Error(`三云Buddy response is missing ${kind}.`)
   if (kind === 'user') {
     return {
       id: requiredString(value.id, 'user id', 256),
@@ -114,12 +114,12 @@ export function parseThirdPartyPolicy(value) {
 
 export function parseConfig(value) {
   if (!isObject(value) || typeof value.enabled !== 'boolean') {
-    throw new Error('BiSheng config response is invalid.')
+    throw new Error('三云Buddy config response is invalid.')
   }
   if (!value.enabled) return { enabled: false }
   const contractVersion = requiredString(value.contract_version, 'contract version', 64)
   if (value.client_id !== CLIENT_ID || !COMPATIBLE_CONTRACT_VERSIONS.includes(contractVersion)) {
-    throw new Error('BiSheng DSH contract version is incompatible with this Desktop build.')
+    throw new Error('三云Buddy DSH contract version is incompatible with this Desktop build.')
   }
   const fields = parseAuditContextFields(value.audit_context)
   return { enabled: true, client_id: CLIENT_ID, contract_version: contractVersion,
@@ -131,22 +131,22 @@ export function parseConfig(value) {
 }
 
 export function parseAuthorization(value, base) {
-  if (!isObject(value)) throw new Error('BiSheng authorization response is invalid.')
+  if (!isObject(value)) throw new Error('三云Buddy authorization response is invalid.')
   const authId = requiredString(value.auth_id, 'authorization id', 256)
   const authorizeUrl = new URL(requiredString(value.authorize_url, 'authorization URL', 4096))
   if (authorizeUrl.origin !== base || authorizeUrl.pathname !== '/desktop-login') {
-    throw new Error('BiSheng authorization URL left the confirmed platform origin.')
+    throw new Error('三云Buddy authorization URL left the confirmed platform origin.')
   }
   if (authorizeUrl.searchParams.get('auth_id') !== authId) {
-    throw new Error('BiSheng authorization URL does not match its authorization id.')
+    throw new Error('三云Buddy authorization URL does not match its authorization id.')
   }
   const expiresIn = requiredInteger(value.expires_in, 'authorization expiry', 1)
   return { auth_id: authId, authorize_url: authorizeUrl.toString(), expires_in: expiresIn }
 }
 
 export function parseToken(value, base, receivedAt = Date.now()) {
-  if (!isObject(value)) throw new Error('BiSheng token response is invalid.')
-  if (value.token_type !== 'Bearer') throw new Error('BiSheng token type is not Bearer.')
+  if (!isObject(value)) throw new Error('三云Buddy token response is invalid.')
+  if (value.token_type !== 'Bearer') throw new Error('三云Buddy token type is not Bearer.')
   const expiresIn = requiredInteger(value.expires_in, 'access expiry', 1)
   const refreshExpiresIn = requiredInteger(value.refresh_expires_in, 'refresh expiry', 1)
   return {
@@ -165,19 +165,19 @@ export function parseToken(value, base, receivedAt = Date.now()) {
 
 function parseModelReasoning(value) {
   if (!isObject(value) || !Array.isArray(value.efforts) || value.efforts.length === 0 || value.efforts.length > 32) {
-    throw new Error('BiSheng model reasoning metadata is invalid.')
+    throw new Error('三云Buddy model reasoning metadata is invalid.')
   }
   const ids = new Set()
   const efforts = value.efforts.map((effort) => {
     if (!isObject(effort) || typeof effort.id !== 'string' || !effort.id.trim() || effort.id.length > 128 || ids.has(effort.id)
       || typeof effort.name !== 'string' || !effort.name.trim() || effort.name.length > 256) {
-      throw new Error('BiSheng model reasoning effort is invalid.')
+      throw new Error('三云Buddy model reasoning effort is invalid.')
     }
     ids.add(effort.id)
     return { id: effort.id, name: effort.name, ...(typeof effort.description === 'string' ? { description: effort.description } : {}) }
   })
   if (value.defaultEffort !== undefined && !ids.has(value.defaultEffort)) {
-    throw new Error('BiSheng model default reasoning effort is invalid.')
+    throw new Error('三云Buddy model default reasoning effort is invalid.')
   }
   return { efforts, ...(value.defaultEffort === undefined ? {} : { defaultEffort: value.defaultEffort }) }
 }
@@ -284,12 +284,12 @@ function parseModelEntry(entry, seen) {
 
 export function parseModels(value) {
   if (!isObject(value) || value.object !== 'list' || !Array.isArray(value.data)) {
-    throw new Error('BiSheng models response is invalid.')
+    throw new Error('三云Buddy models response is invalid.')
   }
   const seen = new Set()
   return value.data.map((entry) => {
     const parsed = parseModelEntry(entry, seen)
-    if (!parsed) throw new Error('BiSheng models response contains an invalid model.')
+    if (!parsed) throw new Error('三云Buddy models response contains an invalid model.')
     return parsed
   })
 }
@@ -341,14 +341,14 @@ export function unavailableUsage() {
 }
 
 export function parseUsage(value) {
-  if (!isObject(value)) throw new Error('BiSheng usage response is invalid.')
+  if (!isObject(value)) throw new Error('三云Buddy usage response is invalid.')
   const source = requiredString(value.source, 'usage source', 32)
   const quotaState = requiredString(value.quota_state, 'quota state', 32)
   if (!['live', 'persisted', 'unavailable'].includes(source)) {
-    throw new Error('BiSheng usage response has an unsupported source.')
+    throw new Error('三云Buddy usage response has an unsupported source.')
   }
   if (!['available', 'exhausted', 'unavailable'].includes(quotaState)) {
-    throw new Error('BiSheng usage response has an unsupported quota state.')
+    throw new Error('三云Buddy usage response has an unsupported quota state.')
   }
   const nullableInteger = (field) => value[field] === null ? null : requiredInteger(value[field], field)
   const nullableTimestamp = (field) => value[field] === null ? null : requiredTimestamp(value[field], field)
@@ -423,7 +423,7 @@ export async function requestJson(baseValue, path, options = {}) {
     })
   } catch (error) {
     if (options.signal?.aborted) throw error
-    throw new EnterpriseApiError('Could not reach the BiSheng platform.', {
+    throw new EnterpriseApiError('Could not reach the 三云Buddy platform.', {
       code: 'network_error',
       uncertain: options.uncertainOnTransport === true
     })
@@ -431,7 +431,7 @@ export async function requestJson(baseValue, path, options = {}) {
   const requestId = response.headers.get('x-request-id') ?? undefined
   const text = await response.text()
   if (Buffer.byteLength(text) > MAX_RESPONSE_BYTES) {
-    throw new EnterpriseApiError('BiSheng response is too large.', {
+    throw new EnterpriseApiError('三云Buddy response is too large.', {
       status: response.status,
       code: 'invalid_response',
       requestId
@@ -441,7 +441,7 @@ export async function requestJson(baseValue, path, options = {}) {
   try {
     body = text === '' ? {} : JSON.parse(text)
   } catch {
-    throw new EnterpriseApiError(`BiSheng returned a non-JSON response (${response.status}).`, {
+    throw new EnterpriseApiError(`三云Buddy returned a non-JSON response (${response.status}).`, {
       status: response.status,
       code: 'invalid_response',
       requestId
@@ -452,7 +452,7 @@ export async function requestJson(baseValue, path, options = {}) {
     throw new EnterpriseApiError(
       typeof error.message === 'string' && error.message.length <= 1000
         ? error.message
-        : `BiSheng rejected the request (${response.status}).`,
+        : `三云Buddy rejected the request (${response.status}).`,
       {
         status: response.status,
         code: typeof error.code === 'string' ? error.code : 'request_failed',

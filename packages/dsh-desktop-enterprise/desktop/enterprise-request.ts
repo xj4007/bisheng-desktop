@@ -149,7 +149,7 @@ export async function requestEnterpriseStream(
   } catch (error) {
     if (options.signal?.aborted) throw error
     console.warn('[enterprise] platform request failed', { path, requestId }, error)
-    throw new EnterprisePlatformError('Could not reach the BiSheng platform.', {
+    throw new EnterprisePlatformError('Could not reach the 三云Buddy platform.', {
       code: 'network_error'
     })
   }
@@ -162,7 +162,7 @@ function withConversationAuditContext(body: unknown, attribution?: Record<string
   if (auditContext !== undefined && !isPlainObject(auditContext)) {
     throw new Error('Enterprise audit context must be a JSON object.')
   }
-  // BiSheng reads body metadata; retain headers for older gateways and prefer body metadata.
+  // 三云Buddy reads body metadata; retain headers for older gateways and prefer body metadata.
   return {
     ...body,
     audit_context: { conversation_id: conversationId, ...auditContext }
@@ -201,7 +201,7 @@ export async function requestEnterpriseJson(
   } catch (error) {
     if (options.signal?.aborted) throw error
     console.warn('[enterprise] platform request failed', { path, requestId }, error)
-    throw new EnterprisePlatformError('Could not reach the BiSheng platform.', {
+    throw new EnterprisePlatformError('Could not reach the 三云Buddy platform.', {
       code: 'network_error',
       uncertain: options.uncertainOnTransport === true
     })
@@ -209,7 +209,7 @@ export async function requestEnterpriseJson(
   const upstreamRequestId = response.headers.get('x-request-id') ?? requestId
   const text = await response.text()
   if (Buffer.byteLength(text) > ENTERPRISE_REQUEST_MAX_BYTES) {
-    throw new EnterprisePlatformError('BiSheng response is too large.', {
+    throw new EnterprisePlatformError('三云Buddy response is too large.', {
       status: response.status,
       code: 'invalid_response',
       requestId: upstreamRequestId
@@ -219,7 +219,7 @@ export async function requestEnterpriseJson(
   try {
     body = text === '' ? {} : JSON.parse(text)
   } catch {
-    throw new EnterprisePlatformError(`BiSheng returned a non-JSON response (${response.status}).`, {
+    throw new EnterprisePlatformError(`三云Buddy returned a non-JSON response (${response.status}).`, {
       status: response.status,
       code: 'invalid_response',
       requestId: upstreamRequestId
@@ -231,7 +231,7 @@ export async function requestEnterpriseJson(
     throw new EnterprisePlatformError(
       typeof error.message === 'string' && error.message.length <= 1000
         ? error.message
-        : `BiSheng rejected the request (${response.status}).`,
+        : `三云Buddy rejected the request (${response.status}).`,
       {
         status: response.status,
         code: typeof error.code === 'string' ? error.code : 'request_failed',

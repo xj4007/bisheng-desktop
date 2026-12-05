@@ -7,7 +7,7 @@ import { createFileMobileAccessStore, mobileAccessStorePath } from './mobile-acc
 import { renderMobilePage } from './mobile-pages'
 import { EnterpriseMobileRpc, transcriptFollowValue } from './mobile-rpc'
 
-export function createEnterpriseMobileExtension(account: Pick<EnterpriseDesktopRuntime, 'readMobileAccessAccount' | 'subscribeMobileAccessAccount'>, userDataPath: string, productName = 'BISHENG'): MobileProductExtension {
+export function createEnterpriseMobileExtension(account: Pick<EnterpriseDesktopRuntime, 'readMobileAccessAccount' | 'subscribeMobileAccessAccount'>, userDataPath: string, productName = '三云Buddy'): MobileProductExtension {
   let rpc: EnterpriseMobileRpc | undefined
   return {
     authorizeRemote(headers) {

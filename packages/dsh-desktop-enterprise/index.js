@@ -1281,7 +1281,7 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
     reread: async () => { if (broker && !stopped) ingest(await requestBrokerJson(broker, '/v1/state')) }
   })
   const adapter = new EnterpriseLlmAdapter({
-    providerName: () => latest.tenant?.name || latest.user?.display_name || 'BiSheng Enterprise',
+    providerName: () => latest.tenant?.name || latest.user?.display_name || '三云Buddy Enterprise',
     models: () => modelsAvailable ? models : [],
     auditFields: () => latest.connected ? latest.audit_context?.fields ?? [] : [],
     resolveAuditSession: (id) => {

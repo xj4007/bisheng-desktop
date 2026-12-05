@@ -1,7 +1,7 @@
 /** Host identity supplied by Desktop; standalone Web keeps the enterprise default. */
 export function enterpriseProductName(env = process.env) {
   const value = env.DSH_DESKTOP_PRODUCT_NAME
-  return typeof value === 'string' && value.trim() ? value : 'BISHENG'
+  return typeof value === 'string' && value.trim() ? value : '三云Buddy'
 }
 
 // A Web host cannot provide desktop authorization, even when its display name is configured.

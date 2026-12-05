@@ -40,7 +40,7 @@ window.__ModuleLoader__.load({
     const OPEN_SETTINGS_SECTION_EVENT = 'dsh-desktop:open-settings-section'
     const BISHENG_PROVIDER_ROUTE = 'bisheng-enterprise'
     const productName = typeof window.__DSH_PRODUCT_NAME__ === 'string' && window.__DSH_PRODUCT_NAME__.trim()
-      ? window.__DSH_PRODUCT_NAME__ : 'BISHENG'
+      ? window.__DSH_PRODUCT_NAME__ : '三云Buddy'
     const NS = 'settings.desktopEnterprise'
     const SAFETY_NS = 'enterprise.contentSafety'
     const safetyCopy = {
@@ -1105,6 +1105,8 @@ window.__ModuleLoader__.load({
       'internal error': 'internal_error',
       'could not reach the bisheng platform': 'network_error',
       'bisheng dsh contract version is incompatible with this desktop build': 'contract_incompatible',
+      'could not reach the 三云buddy platform': 'network_error',
+      '三云buddy dsh contract version is incompatible with this desktop build': 'contract_incompatible',
       'enterprise credential vault could not be decrypted': 'vault_decrypt_failed'
     }
 

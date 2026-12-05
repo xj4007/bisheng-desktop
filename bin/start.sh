@@ -32,7 +32,7 @@ if [ ! -d "${DSH_HOME}/profiles/web" ]; then
 fi
 
 echo "========================================================"
-echo "  BiSheng / DeepSeek Harness Web Service"
+echo "  三云Buddy / DeepSeek Harness Web Service"
 echo "========================================================"
 echo "  根目录:      ${DIR}"
 echo "  数据目录:    ${DSH_HOME}"
