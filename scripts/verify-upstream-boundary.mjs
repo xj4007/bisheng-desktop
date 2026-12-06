@@ -31,6 +31,8 @@ const ALLOWED_PATTERNS = [
   /^\.github\/scripts\/(?:signed_test_build|bisheng_append_version_index|test_bisheng_append_version_index)\.py$/,
   /^docs\/downstream-[^/]+\.md$/,
   /^docs\/bisheng-[^/]+\.md$/,
+  // 二开改动记录目录：只放 Markdown 说明，不参与构建，单独收窄到单层文件名。
+  /^docs\/mychange\/[^/]+\.md$/,
   /^docs\/design\/[^/]+\.html$/,
   /^docs\/architecture-setup-plan\.md$/,
   /^test\/(?:enterprise-|web-runtime-)[^/]+\.(?:mjs|js|ts|mts)$/,
