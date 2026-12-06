@@ -1,5 +1,5 @@
-export const ENTERPRISE_LOGIN_PROTOCOL = 'bisheng'
-export const ENTERPRISE_LOGIN_DEV_PROTOCOL = 'bisheng-dev'
+export const ENTERPRISE_LOGIN_PROTOCOL = 'sanyunbuddy'
+export const ENTERPRISE_LOGIN_DEV_PROTOCOL = 'sanyunbuddy-dev'
 
 function acceptedProtocols(options = {}) {
   const protocols = options.protocols

@@ -28,7 +28,8 @@ declare module '@deepseek-ai/cordis' {
 
 export declare const name = "dsh-desktop-enterprise"
 export declare const inject: readonly ["connection", "llm", "loader"]
-export declare const BISHENG_PROVIDER_ROUTE = "bisheng-enterprise"
+export declare const BISHENG_PROVIDER_ROUTE = "sanyunbuddy-enterprise"
+export declare const LEGACY_BISHENG_PROVIDER_ROUTE = "bisheng-enterprise"
 export declare function provideEnterpriseBroker(
   ctx: unknown,
   broker: EnterpriseBrokerInput

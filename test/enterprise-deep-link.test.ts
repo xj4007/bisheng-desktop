@@ -9,31 +9,31 @@ import {
 describe('BiSheng enterprise deep link', () => {
   it('accepts only the fixed login destination and one server origin', () => {
     const parsed = parseEnterpriseLoginDeepLink(
-      'bisheng://login?server=https%3A%2F%2Fbisheng.example.com'
+      'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com'
     )
     expect(parsed.serverUrl).toBe('https://bisheng.example.com')
-    expect(parsed.url).toBe('bisheng://login?server=https%3A%2F%2Fbisheng.example.com')
+    expect(parsed.url).toBe('sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com')
   })
 
   it('accepts the development login scheme without changing the server origin', () => {
     const parsed = parseEnterpriseLoginDeepLink(
-      'bisheng-dev://login?server=https%3A%2F%2Fbisheng.example.com'
+      'sanyunbuddy-dev://login?server=https%3A%2F%2Fbisheng.example.com'
     )
     expect(parsed.serverUrl).toBe('https://bisheng.example.com')
-    expect(parsed.url).toBe('bisheng-dev://login?server=https%3A%2F%2Fbisheng.example.com')
+    expect(parsed.url).toBe('sanyunbuddy-dev://login?server=https%3A%2F%2Fbisheng.example.com')
   })
 
   it('accepts the product-configured DSH protocol without changing the login payload', () => {
     const base = 'https://dsh.example.com'
     const link = 'dsh-desktop://login?server=' + encodeURIComponent(base)
     expect(parseEnterpriseLoginDeepLink(link, { protocols: ['dsh-desktop', 'dsh-desktop-dev'] }).serverUrl).toBe(base)
-    expect(() => parseEnterpriseLoginDeepLink('bisheng://login?server=' + encodeURIComponent(base), { protocols: ['dsh-desktop'] })).toThrow()
+    expect(() => parseEnterpriseLoginDeepLink('sanyunbuddy://login?server=' + encodeURIComponent(base), { protocols: ['dsh-desktop'] })).toThrow()
   })
 
   it.each(['http://127.0.0.1:17860', 'http://[::1]:17860'])('allows literal loopback HTTP without a development opt-in: %s', (base) => {
     expect(normalizeEnterpriseServerUrl(base, { allowInsecureLoopback: false })).toBe(base)
     expect(isInsecurePrivateHttpOrigin(base)).toBe(false)
-    expect(parseEnterpriseLoginDeepLink('bisheng://login?server=' + encodeURIComponent(base)).serverUrl).toBe(base)
+    expect(parseEnterpriseLoginDeepLink('sanyunbuddy://login?server=' + encodeURIComponent(base)).serverUrl).toBe(base)
   })
 
   it.each([
@@ -52,7 +52,7 @@ describe('BiSheng enterprise deep link', () => {
     expect(() => normalizeEnterpriseServerUrl(base, { allowInsecureLoopback: true })).toThrow('explicit confirmation')
     expect(isInsecurePrivateHttpOrigin(base)).toBe(true)
     expect(normalizeEnterpriseServerUrl(base, { allowInsecurePrivateHttp: true })).toBe(base)
-    const link = 'bisheng://login?server=' + encodeURIComponent(base)
+    const link = 'sanyunbuddy://login?server=' + encodeURIComponent(base)
     expect(() => parseEnterpriseLoginDeepLink(link)).toThrow('explicit confirmation')
     expect(parseEnterpriseLoginDeepLink(link, { allowInsecurePrivateHttp: true }).serverUrl).toBe(base)
   })
@@ -64,12 +64,12 @@ describe('BiSheng enterprise deep link', () => {
   })
 
   it.each([
-    'bisheng://login?server=https%3A%2F%2Fbisheng.example.com&code=legacy',
-    'bisheng://login?server=https%3A%2F%2Fbisheng.example.com&server=https%3A%2F%2Fother.example.com',
-    'bisheng://login/path?server=https%3A%2F%2Fbisheng.example.com',
+    'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&code=legacy',
+    'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&server=https%3A%2F%2Fother.example.com',
+    'sanyunbuddy://login/path?server=https%3A%2F%2Fbisheng.example.com',
     'bisheng://other?server=https%3A%2F%2Fbisheng.example.com',
-    'bisheng://login?server=https%3A%2F%2Fuser%3Asecret%40bisheng.example.com',
-    'bisheng://login?server=ftp%3A%2F%2Fbisheng.example.com'
+    'sanyunbuddy://login?server=https%3A%2F%2Fuser%3Asecret%40bisheng.example.com',
+    'sanyunbuddy://login?server=ftp%3A%2F%2Fbisheng.example.com'
   ])('rejects an unsafe or legacy link: %s', (link) => {
     expect(() => parseEnterpriseLoginDeepLink(link)).toThrow()
   })
@@ -77,8 +77,8 @@ describe('BiSheng enterprise deep link', () => {
   it('finds a valid login argument without accepting a malformed one', () => {
     expect(enterpriseLoginDeepLinkFromArgv([
       '/Applications/DSH Desktop.app',
-      'bisheng://login?server=https%3A%2F%2Fbisheng.example.com&code=legacy',
-      'bisheng://login?server=https%3A%2F%2Fbisheng.example.com'
+      'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&code=legacy',
+      'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com'
     ])?.serverUrl).toBe('https://bisheng.example.com')
   })
 })

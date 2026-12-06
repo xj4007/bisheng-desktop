@@ -170,7 +170,7 @@ it('coexists with a same-named local skill in the actual Harness registry', asyn
     })
     const catalog = await ctx.skills.list()
     expect(catalog).toHaveLength(2)
-    const enterprise = catalog.find(row => row.provider === 'bisheng-enterprise')
+    const enterprise = catalog.find(row => row.provider === 'sanyunbuddy-enterprise')
     expect(enterprise.name).toMatch(/^office-bisheng-[a-f0-9]{24}-7$/)
     expect(enterprise.displayName).toBe('Office')
     expect((await ctx.skills.get('office')).content).toBe('Local instructions')

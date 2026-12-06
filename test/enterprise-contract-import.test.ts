@@ -16,8 +16,8 @@ describe('enterprise contract package export', () => {
 
   it('can dynamically import deep-link helpers from the package export', async () => {
     const deepLink = await import('dsh-desktop-enterprise/deep-link')
-    expect(deepLink.ENTERPRISE_LOGIN_PROTOCOL).toBe('bisheng')
-    expect(deepLink.ENTERPRISE_LOGIN_DEV_PROTOCOL).toBe('bisheng-dev')
+    expect(deepLink.ENTERPRISE_LOGIN_PROTOCOL).toBe('sanyunbuddy')
+    expect(deepLink.ENTERPRISE_LOGIN_DEV_PROTOCOL).toBe('sanyunbuddy-dev')
     expect(deepLink.normalizeEnterpriseServerUrl('https://bisheng.example.com')).toBe(
       'https://bisheng.example.com'
     )

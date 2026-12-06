@@ -145,7 +145,7 @@ async function createFixture({ queueProtocol } = {}) {
   }
   await context.plugin(enterprise)
   if (queueProtocol) {
-    const route = { provider: 'bisheng-enterprise', model: queueProtocol === 'RESPONSES' ? 'bisheng:43' : 'bisheng:42' }
+    const route = { provider: 'sanyunbuddy-enterprise', model: queueProtocol === 'RESPONSES' ? 'bisheng:43' : 'bisheng:42' }
     await expect.poll(async () => { try { await context.llm.resolveCallConfig(route); return true } catch { return false } }).toBe(true)
     handle = await context.agents.create({
       sessionId: SessionId('synthetic-queued-session'), meta: { cwd: home }, agentOptions: route
@@ -181,7 +181,7 @@ async function createFixture({ queueProtocol } = {}) {
       let thrown
       try {
         for await (const chunk of adapters[0].stream({
-          provider: 'bisheng-enterprise', model: input.protocol === 'RESPONSES' ? 'bisheng:43' : 'bisheng:42',
+          provider: 'sanyunbuddy-enterprise', model: input.protocol === 'RESPONSES' ? 'bisheng:43' : 'bisheng:42',
           sessionId: 'synthetic-locale-session',
           messages: [{ role: 'user', content: [{ type: 'text', text: input.scenario }] }]
         })) chunks.push(chunk)

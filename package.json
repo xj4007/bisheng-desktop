@@ -1,5 +1,5 @@
 {
-  "name": "dsh-desktop",
+  "name": "sanyunbuddy",
   "version": "1.0.1",
   "description": "A cross-platform desktop shell for DeepSeek Harness.",
   "private": true,
@@ -24,9 +24,11 @@
   ],
   "dshDesktopIdentity": {
     "productName": "三云Buddy",
-    "userDataDirectory": "bisheng",
-    "developmentUserDataDirectory": "bisheng-dev",
-    "protocolScheme": "bisheng"
+    "userDataDirectory": "sanyunbuddy",
+    "developmentUserDataDirectory": "sanyunbuddy-dev",
+    "protocolScheme": "sanyunbuddy",
+    "legacyUserDataDirectory": "bisheng",
+    "legacyDevelopmentUserDataDirectory": "bisheng-dev"
   },
   "dshDesktopUpdates": {
     "updatesBaseUrl": "https://dshdesktop.com/work/updates/",
@@ -347,15 +349,17 @@
     "koffi": "3.1.5"
   },
   "build": {
-    "appId": "io.bisheng",
+    "appId": "io.sanyunbuddy",
     "productName": "三云Buddy",
     "extraMetadata": {
       "productName": "三云Buddy",
       "dshDesktopIdentity": {
         "productName": "三云Buddy",
-        "userDataDirectory": "bisheng",
-        "developmentUserDataDirectory": "bisheng-dev",
-        "protocolScheme": "bisheng"
+        "userDataDirectory": "sanyunbuddy",
+        "developmentUserDataDirectory": "sanyunbuddy-dev",
+        "protocolScheme": "sanyunbuddy",
+        "legacyUserDataDirectory": "bisheng",
+        "legacyDevelopmentUserDataDirectory": "bisheng-dev"
       },
       "dshDesktopUpdates": {
         "updatesBaseUrl": "https://dshdesktop.com/work/updates/",
@@ -534,7 +538,7 @@
       }
     ],
     "detectUpdateChannel": false,
-    "artifactName": "bisheng-${os}-${arch}.${ext}",
+    "artifactName": "sanyunbuddy-${os}-${arch}.${ext}",
     "mac": {
       "notarize": false,
       "category": "public.app-category.developer-tools",
@@ -578,15 +582,15 @@
     },
     "linux": {
       "target": [{ "target": "deb", "arch": ["x64", "arm64"] }],
-      "executableName": "bisheng",
+      "executableName": "sanyunbuddy",
       "maintainer": "DataElement",
       "icon": "build/app-icon.png",
       "category": "Utility",
-      "artifactName": "bisheng-${os}-${arch}.${ext}"
+      "artifactName": "sanyunbuddy-${os}-${arch}.${ext}"
     },
     "deb": {
-      "packageName": "dsh-desktop",
-      "afterInstall": "build/bisheng-linux-after-install.tpl"
+      "packageName": "sanyunbuddy",
+      "afterInstall": "build/sanyunbuddy-linux-after-install.tpl"
     },
     "win": {
       "icon": "build/icon.ico",
@@ -608,7 +612,7 @@
       ]
     },
     "nsis": {
-      "artifactName": "bisheng-windows-${arch}-setup.${ext}",
+      "artifactName": "sanyunbuddy-windows-${arch}-setup.${ext}",
       "include": "build/installer.nsh",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
@@ -620,7 +624,7 @@
       {
         "name": "三云Buddy Enterprise Login",
         "schemes": [
-          "bisheng"
+          "sanyunbuddy"
         ]
       }
     ],

@@ -31,7 +31,7 @@ function linuxContext(config, metadata = packageJson) {
   return { appOutDir: root, electronPlatformName: 'linux', packager }
 }
 
-it.each([['production', packageJson.build, 'bisheng'], ['development', devConfig, 'bisheng-dev']])(
+it.each([['production', packageJson.build, 'sanyunbuddy'], ['development', devConfig, 'sanyunbuddy-dev']])(
   'uses the actual %s Linux builder executableName', (_name, config, executableName) => {
     const context = linuxContext(config)
     expect(context.packager.executableName).toBe(executableName)
@@ -39,7 +39,7 @@ it.each([['production', packageJson.build, 'bisheng'], ['development', devConfig
   }
 )
 
-it.each([['production', packageJson.build, 'dsh-desktop'], ['development', devConfig, 'bisheng-dev']])(
+it.each([['production', packageJson.build, 'sanyunbuddy'], ['development', devConfig, 'sanyunbuddy-dev']])(
   'computes real deb metadata for %s without requiring an invented author email', async (_name, config, packageName) => {
     const { packager } = linuxContext(config)
     let sequence = 0

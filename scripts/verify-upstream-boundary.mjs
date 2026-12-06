@@ -11,6 +11,8 @@ const ALLOWED_PATTERNS = [
   /^packages\/dsh-desktop-office\/(?:lib\/web-(?:modes\.(?:js|d\.ts)|runtime\.js)|web-(?:cli\.mjs|index\.(?:js|d\.ts)))$/,
   /^packages\/dsh-desktop-workbenches\/(?:web-package-backend\.(?:mjs|d\.mts)|local-archive\.mjs)$/,
   /^build\/bisheng-/,
+  // 三云Buddy 品牌打包脚本与安装后置脚本，属于下游发布配置。
+  /^build\/sanyunbuddy-/,
   /^build\/(?:app-icon\.png|icon\.(?:png|ico|icns)|dsh-desktop\.patch\.yml)$/,
   // 三云Buddy 品牌母版交付的浅色/深色横版成品图，属于下游品牌展示层。
   /^build\/logo-light\.png$/,

@@ -9,7 +9,7 @@
 | 文件 | 内容 |
 |---|---|
 | `01-brand-rebrand.md` | 品牌替换：BISHENG / 毕昇 → 三云Buddy |
-| `02-...` | 下一个二开功能 |
+| `02-internal-id-rename.md` | 内部标识改名：bisheng → sanyunbuddy（appId / userData / scheme / 包名 / 产物名 / provider 路由） |
 
 ## 什么时候写
 

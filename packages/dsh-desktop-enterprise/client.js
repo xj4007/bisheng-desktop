@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     const ENTERPRISE_SECTION_ID = 'enterprise-account'
     const LEARN_MORE_URL = 'https://dshdesktop.com/zh/enterprise/deployment/'
     const OPEN_SETTINGS_SECTION_EVENT = 'dsh-desktop:open-settings-section'
-    const BISHENG_PROVIDER_ROUTE = 'bisheng-enterprise'
+    const BISHENG_PROVIDER_ROUTE = 'sanyunbuddy-enterprise'
     const productName = typeof window.__DSH_PRODUCT_NAME__ === 'string' && window.__DSH_PRODUCT_NAME__.trim()
       ? window.__DSH_PRODUCT_NAME__ : '三云Buddy'
     const NS = 'settings.desktopEnterprise'

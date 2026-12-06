@@ -31,17 +31,17 @@ def product_name(value: str) -> str:
 
 INSTALLERS = {
     "macos": [
-        ("macOS Apple Silicon", "bisheng-mac-arm64.dmg"),
-        ("macOS Intel", "bisheng-mac-x64.dmg"),
+        ("macOS Apple Silicon", "sanyunbuddy-mac-arm64.dmg"),
+        ("macOS Intel", "sanyunbuddy-mac-x64.dmg"),
     ],
-    "windows": [("Windows x64", "bisheng-windows-x64-setup.exe")],
+    "windows": [("Windows x64", "sanyunbuddy-windows-x64-setup.exe")],
 }
 
 
-def installer_paths(directory: Path, target: str, prefix: str = "bisheng") -> list[tuple[str, Path]]:
+def installer_paths(directory: Path, target: str, prefix: str = "sanyunbuddy") -> list[tuple[str, Path]]:
     prefix = artifact_prefix(prefix)
     platforms = ["macos", "windows"] if target == "all" else [target]
-    installers = [(label, directory / (prefix + name[len("bisheng"):])) for platform in platforms for label, name in INSTALLERS[platform]]
+    installers = [(label, directory / (prefix + name[len("sanyunbuddy"):])) for platform in platforms for label, name in INSTALLERS[platform]]
     for _, file in installers:
         if not file.is_file() or file.stat().st_size == 0:
             raise ValueError(f"Missing or empty signed installer: {file.name}")
@@ -172,7 +172,7 @@ def main() -> None:
     parser.add_argument("--target", choices=["all", "macos", "windows"], required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--run-id", required=True)
-    parser.add_argument("--artifact-prefix", type=artifact_prefix, default="bisheng")
+    parser.add_argument("--artifact-prefix", type=artifact_prefix, default="sanyunbuddy")
     parser.add_argument("--product-name", type=product_name, default="三云Buddy")
     args = parser.parse_args()
     prefix = test_prefix(args.version, args.run_id)
