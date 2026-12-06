@@ -11,6 +11,7 @@
 | `01-brand-rebrand.md` | 品牌替换：BISHENG / 毕昇 → 三云Buddy |
 | `02-internal-id-rename.md` | 内部标识改名：bisheng → sanyunbuddy（appId / userData / scheme / 包名 / 产物名 / provider 路由） |
 | `04-sanyun-main-ci.md` | CI：PR 目标为 sanyun-main 时触发边界门禁与核心检查 |
+| `03-web-import-actions.md` | 网页版数据导入页：操作按钮固定在卡片底部，内容区滚动 |
 
 ## 什么时候写
 
