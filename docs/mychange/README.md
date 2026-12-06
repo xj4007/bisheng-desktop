@@ -10,6 +10,7 @@
 |---|---|
 | `01-brand-rebrand.md` | 品牌替换：BISHENG / 毕昇 → 三云Buddy |
 | `02-internal-id-rename.md` | 内部标识改名：bisheng → sanyunbuddy（appId / userData / scheme / 包名 / 产物名 / provider 路由） |
+| `03-sanyun-update-source.md` | 更新源切换：上游 dshdesktop.com → 三云下载站 + ModelScope `releases/sanyunbuddy` |
 
 ## 什么时候写
 
