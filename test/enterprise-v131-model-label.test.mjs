@@ -23,7 +23,7 @@ const { createPricingHintStore, bindModelPricingLabel, modelRatioCss } = vm.runI
 const hint = (ratio, extra = {}) => ({ ratio, base: false, free: false, ...extra })
 const connected = (...models) => ({ connected: true, models })
 const style = () => document.getElementById('dsh-desktop-enterprise-model-ratio')
-const owner = '[data-provider-id="bisheng-enterprise"]'
+const owner = '[data-provider-id="sanyunbuddy-enterprise"]'
 
 function fakeLocale(language = 'zh') {
   const copy = { zh: { ratioFree: '免费', ratioBase: '基准' }, en: { ratioFree: 'Free', ratioBase: 'Base' } }

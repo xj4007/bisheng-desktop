@@ -215,7 +215,7 @@ async function usageFrom(payload) {
   })
   const chunks = []
   for await (const chunk of adapter.stream({
-    provider: 'bisheng-enterprise', model: model.id,
+    provider: 'sanyunbuddy-enterprise', model: model.id,
     messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }]
   })) chunks.push(chunk)
   return chunks.find((chunk) => chunk.type === 'usage')?.usage
@@ -225,10 +225,10 @@ describe('BiSheng OpenAI adapter', () => {
   it('refreshes configured names and provider labels while preserving the model route', async () => {
     let current = [{ ...model, display_name: 'Provider A / Custom label' }]
     const adapter = new EnterpriseLlmAdapter({ providerName: () => 'Enterprise', models: () => current })
-    const before = (await adapter.listModels('bisheng-enterprise'))[0]
+    const before = (await adapter.listModels('sanyunbuddy-enterprise'))[0]
     expect(before.name).toBe('Provider A / Custom label')
     current = [{ ...model, display_name: 'Provider A / Updated label' }]
-    const after = await adapter.resolveModel('bisheng-enterprise', model.id)
+    const after = await adapter.resolveModel('sanyunbuddy-enterprise', model.id)
     expect(after.name).toBe('Provider A / Updated label')
     expect(after.id).toBe(before.id)
     expect(serializeEnterpriseRequest({ model: after.id, messages: [] }, current[0]).model).toBe(model.id)
@@ -282,7 +282,7 @@ describe('BiSheng OpenAI adapter', () => {
       }
     })
     const options = {
-      provider: 'bisheng-enterprise', model: model.id,
+      provider: 'sanyunbuddy-enterprise', model: model.id,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'look up both' }] }],
       tools: [{ name: 'lookup', description: 'Lookup', parameters: { type: 'object' } }]
     }
@@ -358,7 +358,7 @@ describe('BiSheng OpenAI adapter', () => {
     const chunks = []
     try {
       for await (const chunk of adapter.stream({
-        provider: 'bisheng-enterprise',
+        provider: 'sanyunbuddy-enterprise',
         model: selectedModel.id,
         messages
       })) chunks.push(chunk)
@@ -621,7 +621,7 @@ describe('BiSheng OpenAI adapter', () => {
     })
     const chunks = []
     for await (const chunk of adapter.stream({
-      provider: 'bisheng-enterprise', model: model.id,
+      provider: 'sanyunbuddy-enterprise', model: model.id,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }]
     })) chunks.push(chunk)
     expect(chunks).toContainEqual({ type: 'text-delta', index: 0, text: 'Mock 联调成功' })
@@ -642,7 +642,7 @@ describe('BiSheng OpenAI adapter', () => {
     })
     const chunks = []
     for await (const chunk of adapter.stream({
-      provider: 'bisheng-enterprise', model: model.id,
+      provider: 'sanyunbuddy-enterprise', model: model.id,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }]
     })) chunks.push(chunk)
     expect(chunks).not.toContainEqual(expect.objectContaining({ type: 'usage' }))
@@ -663,7 +663,7 @@ describe('BiSheng OpenAI adapter', () => {
     })
     const chunks = []
     for await (const chunk of adapter.stream({
-      provider: 'bisheng-enterprise', model: model.id,
+      provider: 'sanyunbuddy-enterprise', model: model.id,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }]
     })) chunks.push(chunk)
     expect(chunks).not.toContainEqual(expect.objectContaining({ type: 'usage' }))
@@ -775,7 +775,7 @@ describe('BiSheng OpenAI adapter', () => {
     })
     const chunks = []
     for await (const chunk of adapter.stream({
-      provider: 'bisheng-enterprise', model: model.id,
+      provider: 'sanyunbuddy-enterprise', model: model.id,
       messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }]
     })) chunks.push(chunk)
     expect(requests).toBe(1)
@@ -798,7 +798,7 @@ describe('BiSheng OpenAI adapter', () => {
     const chunks = []
     try {
       for await (const chunk of adapter.stream({
-        provider: 'bisheng-enterprise', model: model.id,
+        provider: 'sanyunbuddy-enterprise', model: model.id,
         messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }]
       })) chunks.push(chunk)
       return { requests, failure: chunks.at(-1)?.reason?.failure }

@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest'
 const projectRoot = path.resolve(import.meta.dirname, '..')
 
 const releaseAssets = [
-  'bisheng-mac-arm64.dmg',
-  'bisheng-mac-x64.dmg',
-  'bisheng-windows-x64-setup.exe'
+  'sanyunbuddy-mac-arm64.dmg',
+  'sanyunbuddy-mac-x64.dmg',
+  'sanyunbuddy-windows-x64-setup.exe'
 ]
 
 /** The exact Harness build every `@deepseek-ai/dsh-*` production dep is pinned to. */
@@ -182,7 +182,7 @@ describe('GitHub release contract', () => {
         portable?: unknown
       }
     }
-    expect(packageJson.build.artifactName).toBe('bisheng-${os}-${arch}.${ext}')
+    expect(packageJson.build.artifactName).toBe('sanyunbuddy-${os}-${arch}.${ext}')
     expect(packageJson.build.asar).toBe(true)
     // JavaScript stays in app.asar; only files the OS loads or executes unpack.
     expect(packageJson.build.asarUnpack).not.toContain('node_modules/**/*')
@@ -249,7 +249,7 @@ describe('GitHub release contract', () => {
       to: 'THIRD_PARTY_NOTICES.md'
     })
     expect(packageJson.build.nsis.artifactName).toBe(
-      'bisheng-windows-${arch}-setup.${ext}'
+      'sanyunbuddy-windows-${arch}-setup.${ext}'
     )
     expect(packageJson.build.nsis.include).toBe('build/installer.nsh')
     expect(packageJson.build.win.target).toEqual([{ target: 'nsis', arch: ['x64'] }])
@@ -294,8 +294,8 @@ describe('GitHub release contract', () => {
       'latest-mac-x64.yml',
       'latest-mac.yml',
       'latest.yml',
-      'bisheng-mac-${{ matrix.arch }}.zip.blockmap',
-      'bisheng-windows-x64-setup.exe.blockmap'
+      'sanyunbuddy-mac-${{ matrix.arch }}.zip.blockmap',
+      'sanyunbuddy-windows-x64-setup.exe.blockmap'
     ]) {
       expect(workflow).toContain(asset)
     }
@@ -356,12 +356,12 @@ describe('GitHub release contract', () => {
     expect(packageJson.scripts['package:dev:win']).toContain('verify-target.mjs win32 x64')
     expect(packageJson.scripts['package:dev:win']).toContain('electron-builder.dev.cjs')
     expect(packageJson.scripts['package:dev:win']).toContain('--publish never')
-    expect(developmentConfig.appId).toBe('io.bisheng.dev')
+    expect(developmentConfig.appId).toBe('io.sanyunbuddy.dev')
     expect(developmentConfig.productName).toBe('三云Buddy Dev')
     expect(developmentConfig.directories.output).toBe('dist-dev')
     expect(developmentConfig.extraMetadata.dshDesktopChannel).toBe('development')
-    expect(developmentConfig.artifactName).toBe('bisheng-dev-${os}-${arch}.${ext}')
-    expect(developmentConfig.nsis.artifactName).toBe('bisheng-dev-windows-${arch}-setup.${ext}')
+    expect(developmentConfig.artifactName).toBe('sanyunbuddy-dev-${os}-${arch}.${ext}')
+    expect(developmentConfig.nsis.artifactName).toBe('sanyunbuddy-dev-windows-${arch}-setup.${ext}')
   })
 
   it('builds the official package from the transplanted shell', async () => {
@@ -413,9 +413,9 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain('mode:')
     expect(workflow).toContain('--prerelease')
     expect(workflow).toContain('name: windows-x64-dev')
-    expect(workflow).toContain('dist-dev/bisheng-dev-windows-x64-setup.exe')
-    expect(workflow).toContain('bisheng-mac-${{ matrix.arch }}.dmg')
-    expect(workflow).toContain('bisheng-windows-x64-setup.exe')
+    expect(workflow).toContain('dist-dev/sanyunbuddy-dev-windows-x64-setup.exe')
+    expect(workflow).toContain('sanyunbuddy-mac-${{ matrix.arch }}.dmg')
+    expect(workflow).toContain('sanyunbuddy-windows-x64-setup.exe')
     expect(
       workflow.match(
         /npm version --no-git-tag-version --allow-same-version "\$\{\{ github\.ref_name \}\}"/g

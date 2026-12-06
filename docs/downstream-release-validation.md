@@ -9,10 +9,10 @@
 | 对象 | Release | Development |
 | --- | --- | --- |
 | Mac app | dist/mac-arm64/三云Buddy.app、dist/mac/三云Buddy.app | dist-dev/mac-arm64/三云Buddy Dev.app、dist-dev/mac/三云Buddy Dev.app |
-| Mac DMG / ZIP / ZIP blockmap | dist/bisheng-mac-{arm64,x64}.{dmg,zip,zip.blockmap} | dist-dev/bisheng-dev-mac-{arm64,x64}.{dmg,zip,zip.blockmap} |
+| Mac DMG / ZIP / ZIP blockmap | dist/sanyunbuddy-mac-{arm64,x64}.{dmg,zip,zip.blockmap} | dist-dev/sanyunbuddy-dev-mac-{arm64,x64}.{dmg,zip,zip.blockmap} |
 | Windows app | dist/win-unpacked/三云Buddy.exe | dist-dev/win-unpacked/三云Buddy Dev.exe |
-| Windows installer / blockmap | dist/bisheng-windows-x64-setup.exe[.blockmap] | dist-dev/bisheng-dev-windows-x64-setup.exe[.blockmap] |
-| Windows smoke userData | bisheng | bisheng-dev |
+| Windows installer / blockmap | dist/sanyunbuddy-windows-x64-setup.exe[.blockmap] | dist-dev/sanyunbuddy-dev-windows-x64-setup.exe[.blockmap] |
+| Windows smoke userData | sanyunbuddy | sanyunbuddy-dev |
 | 更新元数据 | latest.yml、各架构 latest-mac-{arch}.yml，发布前合并 latest-mac.yml | publish:null，不依赖 latest.yml |
 | 未签名 Windows payload | dist/win-unpacked.tar.gz，供 UKey 签名重打包 | extended 检查后保留 dist-dev/win-unpacked.tar.gz 到独立 Actions artifact |
 
@@ -47,9 +47,9 @@ gh run download RUN_ID --repo "$release_repo" --dir artifacts/desktop-developmen
 
 | 通用文件 | 新接口 | 保留的原行为 |
 | --- | --- | --- |
-| [verify-release-assets.mjs](../scripts/verify/verify-release-assets.mjs) | --artifact-prefix bisheng；库接口 options.artifactPrefix，默认 dsh-desktop | 同一名称映射驱动全部必需文件和三个更新 metadata entry；文件头、最低尺寸、版本、size、sha512 检查全部保留 |
+| [verify-release-assets.mjs](../scripts/verify/verify-release-assets.mjs) | --artifact-prefix sanyunbuddy；库接口 options.artifactPrefix，默认 sanyunbuddy | 同一名称映射驱动全部必需文件和三个更新 metadata entry；文件头、最低尺寸、版本、size、sha512 检查全部保留 |
 | [sign-windows-unpacked.mjs](../scripts/release/sign-windows-unpacked.mjs) | JSIGN_NAME=三云Buddy、JSIGN_URL=https://www.dshdesktop.com，交给已有 buildJsignArgs；省略仍为 DSH 默认值 | PE 扫描、厂商签名保留、ETOKEN、SHA-256、时间戳、重试和签名提取校验保持不变 |
-| [signed_test_build.py](../.github/scripts/signed_test_build.py) | --artifact-prefix bisheng --product-name 三云Buddy，省略保持 DSH 兼容 | 非空文件、真实 Git 变更来源、上传后公开 URL 的 Range/Content-Length/首字节验证、失败禁止通知 |
+| [signed_test_build.py](../.github/scripts/signed_test_build.py) | --artifact-prefix sanyunbuddy --product-name 三云Buddy，省略保持 DSH 兼容 | 非空文件、真实 Git 变更来源、上传后公开 URL 的 Range/Content-Length/首字节验证、失败禁止通知 |
 | [release.test.ts](../test/release.test.ts) | 通用 workflow 路径断言从真实 package/dev 配置派生，默认产品仍保留原精确断言 | 没有 skip 或降低签名/隔离/发布要求；配合新增 generic product-release 套件验证正反例 |
 
 artifact-prefix 限制为最多 64 字符的小写 ASCII 字母/数字与单连字符分段；拒绝路径、URL、凭据、空白、点号和 Windows 保留名。产品展示名限制为最多 80 字符的安全纯文本。JSIGN_URL 必须为无凭据、无 query/hash 的 HTTPS URL。没有 CLI 参数可关闭完整性验证或降低生产最小尺寸。公开下载探针原本只验证可访问性与尺寸，不应描述成远端完整 SHA 校验；正式发布的 size/sha512 由产物验证器独立保障。

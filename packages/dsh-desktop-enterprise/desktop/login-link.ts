@@ -6,8 +6,11 @@ import { resolveDesktopProtocolScheme } from '../../../src/main/shell/product-id
 
 export { sameHarnessOrigin }
 
-export const ENTERPRISE_LOGIN_PROTOCOL = 'bisheng'
-export const ENTERPRISE_LOGIN_DEV_PROTOCOL = 'bisheng-dev'
+export const ENTERPRISE_LOGIN_PROTOCOL = 'sanyunbuddy'
+export const ENTERPRISE_LOGIN_DEV_PROTOCOL = 'sanyunbuddy-dev'
+
+// Links opened before the product identity rename still arrive with the old scheme.
+const LEGACY_ENTERPRISE_LOGIN_PROTOCOLS = ['bisheng', 'bisheng-dev']
 
 function packagedDevelopmentChannel(): boolean {
   if (!app.isPackaged) return false
@@ -53,7 +56,7 @@ export function registerEnterpriseLoginProtocol(): void {
 export async function parseEnterpriseLoginLink(value: string) {
   const { parseEnterpriseLoginDeepLink } = await import('dsh-desktop-enterprise/deep-link')
   return parseEnterpriseLoginDeepLink(value, {
-    protocols: [enterpriseLoginProtocol()],
+    protocols: [enterpriseLoginProtocol(), ...LEGACY_ENTERPRISE_LOGIN_PROTOCOLS],
     allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
     allowInsecurePrivateHttp: true
   })
@@ -62,7 +65,7 @@ export async function parseEnterpriseLoginLink(value: string) {
 export async function enterpriseLoginFromArgv(argv: readonly string[]) {
   const { enterpriseLoginDeepLinkFromArgv } = await import('dsh-desktop-enterprise/deep-link')
   return enterpriseLoginDeepLinkFromArgv(argv, {
-    protocols: [enterpriseLoginProtocol()],
+    protocols: [enterpriseLoginProtocol(), ...LEGACY_ENTERPRISE_LOGIN_PROTOCOLS],
     allowInsecureLoopback: allowInsecureEnterpriseLoopback(),
     allowInsecurePrivateHttp: true
   })

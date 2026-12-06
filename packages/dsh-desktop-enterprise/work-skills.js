@@ -3,7 +3,7 @@ import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { readBundleZip } from './offline-bundle.js'
 
-const PROVIDER = 'bisheng-enterprise'
+const PROVIDER = 'sanyunbuddy-enterprise'
 const hash = value => createHash('sha256').update(value).digest('hex')
 const identity = state => state.connected && state.connectionKey && state.base && state.tenant?.id != null && state.user?.id != null
   ? hash(JSON.stringify([state.base, String(state.tenant.id), String(state.user.id)])) : null

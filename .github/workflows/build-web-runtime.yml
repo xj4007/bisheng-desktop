@@ -80,15 +80,15 @@ jobs:
           --modules-directory "${{ runner.temp }}/bisheng-web-inputs/node_modules"
           --office-directory "${{ runner.temp }}/bisheng-web-inputs/office"
           --ppt-directory "${{ runner.temp }}/bisheng-web-inputs/ppt"
-          --output-directory "${{ github.workspace }}/dist/bisheng-web-runtime"
+          --output-directory "${{ github.workspace }}/dist/sanyunbuddy-web-runtime"
       - name: Upload verified Actions artifacts only
         uses: actions/upload-artifact@v4
         with:
-          name: bisheng-web-runtime-windows-x64
+          name: sanyunbuddy-web-runtime-windows-x64
           path: |
-            dist/bisheng-web-runtime-windows-x64.zip
-            dist/bisheng-web-runtime-windows-x64.zip.sha256
-            dist/bisheng-web-runtime-windows-x64.zip.verification.json
+            dist/sanyunbuddy-web-runtime-windows-x64.zip
+            dist/sanyunbuddy-web-runtime-windows-x64.zip.sha256
+            dist/sanyunbuddy-web-runtime-windows-x64.zip.verification.json
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

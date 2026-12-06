@@ -1,3 +1,4 @@
+import { existsSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** Explicit installation metadata; unrelated package names and branding are not identity inputs. */
@@ -6,6 +7,8 @@ export interface DesktopIdentityMetadata {
   userDataDirectory: string
   developmentUserDataDirectory: string
   protocolScheme: string
+  legacyUserDataDirectory?: string
+  legacyDevelopmentUserDataDirectory?: string
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -17,6 +20,28 @@ function directory(value: unknown, field: string): string {
     throw new Error(field + ' must be a portable single directory name.')
   }
   return value
+}
+
+function optionalDirectory(value: unknown, field: string): string | undefined {
+  return value === undefined ? undefined : directory(value, field)
+}
+
+/**
+ * Move user data written under an older identity directory to the configured one.
+ * The move is a same-volume rename. If it fails, keep using the legacy directory:
+ * starting with an empty profile would silently lose sessions and settings.
+ */
+function userDataPath(appData: string, target: string, legacy: string | undefined): string {
+  const current = join(appData, target)
+  if (legacy === undefined || legacy === target || existsSync(current)) return current
+  const previous = join(appData, legacy)
+  if (!existsSync(previous)) return current
+  try {
+    renameSync(previous, current)
+    return current
+  } catch {
+    return previous
+  }
 }
 
 function protocolScheme(value: unknown, field: string): string {
@@ -54,7 +79,9 @@ export function resolveDesktopIdentity(metadata: unknown, isPackaged: boolean, a
       productName,
       userDataDirectory: directory(configured.userDataDirectory, 'dshDesktopIdentity.userDataDirectory'),
       developmentUserDataDirectory: directory(configured.developmentUserDataDirectory, 'dshDesktopIdentity.developmentUserDataDirectory'),
-      protocolScheme: configured.protocolScheme === undefined ? 'dsh-desktop' : protocolScheme(configured.protocolScheme, 'dshDesktopIdentity.protocolScheme')
+      protocolScheme: configured.protocolScheme === undefined ? 'dsh-desktop' : protocolScheme(configured.protocolScheme, 'dshDesktopIdentity.protocolScheme'),
+      legacyUserDataDirectory: optionalDirectory(configured.legacyUserDataDirectory, 'dshDesktopIdentity.legacyUserDataDirectory'),
+      legacyDevelopmentUserDataDirectory: optionalDirectory(configured.legacyDevelopmentUserDataDirectory, 'dshDesktopIdentity.legacyDevelopmentUserDataDirectory')
     }
   }
   const development = !isPackaged || source.dshDesktopChannel === 'development'
@@ -64,8 +91,10 @@ export function resolveDesktopIdentity(metadata: unknown, isPackaged: boolean, a
   if (identity.userDataDirectory.toLowerCase() === identity.developmentUserDataDirectory.toLowerCase() || (development && devDirectory.toLowerCase() === identity.userDataDirectory.toLowerCase())) {
     throw new Error('Development userData must be separate from production userData.')
   }
+  const target = development ? devDirectory : identity.userDataDirectory
+  const legacy = development ? identity.legacyDevelopmentUserDataDirectory : identity.legacyUserDataDirectory
   return {
     name: development ? identity.productName + ' Dev' : identity.productName,
-    userData: join(appData, development ? devDirectory : identity.userDataDirectory)
+    userData: userDataPath(appData, target, legacy)
   }
 }

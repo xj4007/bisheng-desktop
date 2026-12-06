@@ -15,7 +15,7 @@ export async function packWebRuntime({ project = projectRoot, inputs, output } =
   const target = process.platform + '-' + process.arch
   const dist = path.join(project, 'dist')
   await fs.mkdir(dist, { recursive: true })
-  output = path.resolve(output ?? path.join(dist, 'bisheng-web-runtime-' + target + '-' + Date.now()))
+  output = path.resolve(output ?? path.join(dist, 'sanyunbuddy-web-runtime-' + target + '-' + Date.now()))
   // Exclusive output prevents deleting an existing distributable or user data.
   await fs.mkdir(output)
   inputs = inputs ?? await prepareWebCiInputs(path.join(project, '.build', 'web-inputs-' + Date.now()), { projectRoot: project })
@@ -45,7 +45,7 @@ export async function packWebRuntime({ project = projectRoot, inputs, output } =
   await fs.copyFile(path.join(launcherRoot, 'profile-package.json'), path.join(output, 'profile/package.json'))
   await fs.writeFile(path.join(output, 'profile/cordis.yml'), '[]\n')
   await fs.copyFile(path.join(launcherRoot, 'cordis.patch.yml'), path.join(output, 'profile/cordis.patch.yml'))
-  await fs.writeFile(path.join(output, 'package.json'), JSON.stringify({ name: 'bisheng-web-runtime', private: true, type: 'module' }, null, 2))
+  await fs.writeFile(path.join(output, 'package.json'), JSON.stringify({ name: 'sanyunbuddy-web-runtime', private: true, type: 'module' }, null, 2))
   await new Promise((resolve, reject) => {
     const child = spawn(path.join(output, 'node', nodeName), [path.join(output, 'dsh-offline.mjs'), '--version'], { cwd: output, env: { ...process.env, DSH_WEB_RUNTIME: '1' }, stdio: 'inherit' })
     child.once('error', reject)

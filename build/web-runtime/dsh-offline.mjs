@@ -45,16 +45,16 @@ async function main() {
     stdio: 'inherit'
   })
   child.on('error', error => {
-    console.error('[bisheng-offline] Failed to launch:', error.message)
+    console.error('[sanyunbuddy-offline] Failed to launch:', error.message)
     process.exitCode = 1
   })
   child.on('exit', (code, signal) => {
-    if (signal) console.error('[bisheng-offline] Runtime terminated by signal:', signal)
+    if (signal) console.error('[sanyunbuddy-offline] Runtime terminated by signal:', signal)
     process.exitCode = code ?? 1
   })
 }
 
 main().catch(error => {
-  console.error('[bisheng-offline] Initialization failed:', error.message)
+  console.error('[sanyunbuddy-offline] Initialization failed:', error.message)
   process.exitCode = 1
 })

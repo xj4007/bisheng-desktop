@@ -55,7 +55,9 @@ export { EnterpriseAuthError } from './enterprise-auth.js'
 
 export const name = 'dsh-desktop-enterprise'
 export const inject = ['connection', 'llm', 'loader']
-export const BISHENG_PROVIDER_ROUTE = 'bisheng-enterprise'
+export const BISHENG_PROVIDER_ROUTE = 'sanyunbuddy-enterprise'
+// Model ids saved by older sessions still name the previous provider route.
+export const LEGACY_BISHENG_PROVIDER_ROUTE = 'bisheng-enterprise'
 
 const LOCAL_PATHS = Object.freeze({
   state: '/api/enterprise.state',
@@ -1345,8 +1347,8 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
     models = Array.isArray(state.models) ? state.models : []
     modelsAvailable = state.modelsAvailable === true && models.length > 0
     if (modelsAvailable) {
-      if (!registration) registration = llm.registerAdapter([BISHENG_PROVIDER_ROUTE], adapter)
-      else registration.replace([BISHENG_PROVIDER_ROUTE])
+      if (!registration) registration = llm.registerAdapter([BISHENG_PROVIDER_ROUTE, LEGACY_BISHENG_PROVIDER_ROUTE], adapter)
+      else registration.replace([BISHENG_PROVIDER_ROUTE, LEGACY_BISHENG_PROVIDER_ROUTE])
     } else if (registration) {
       registration.replace([])
     }

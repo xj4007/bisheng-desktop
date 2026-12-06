@@ -12,6 +12,8 @@
 
 **只改显示层品牌；`appId`、用户数据目录、协议 scheme、包名、产物名这些技术标识一个都不动，旧数据与旧协议链接必须继续可用。**
 
+> **2026-12 更新**：本文只覆盖显示层。内部标识随后已在 [`02-internal-id-rename.md`](02-internal-id-rename.md) 全部改为 `sanyunbuddy`（含兼容迁移），两文需一起阅读；下面第 1 节的技术标识表以 02 为准。
+
 ## 1. 品牌身份值
 
 | 项 | 正式版 | 开发版 | 定义位置 |
@@ -20,17 +22,17 @@
 | 品牌蓝 | `#395BF8` | 同左 | 品牌资产 |
 | 图标牌底色 | `#161616` | 同左 | 品牌资产 |
 
-### 必须保留的技术标识
+### 技术标识（2026-12 起已由 02 改为 sanyunbuddy）
 
-| 字段 | 值 | 原因 |
+| 字段 | 现值（02 起） | 旧值（仅兼容别名） |
 |---|---|---|
-| `appId` | `io.bisheng` / `io.bisheng.dev` | 安装升级、签名、商店身份 |
-| `userDataDirectory` | `bisheng` | 不能迁移/改名，否则用户数据丢失 |
-| `developmentUserDataDirectory` | `bisheng-dev` | 开发 Profile 兼容 |
-| `protocolScheme` / `schemes` | `bisheng` / `bisheng-dev` | 旧链接、SSO 回调 |
-| 包名 / `artifactName` / `executableName` | `bisheng*` | 发布流水线与更新源 |
-| provider 路由 | `bisheng-enterprise` | 契约标识 |
-| 资产文件名 | `build/bisheng-*` | 引用路径 |
+| `appId` | `io.sanyunbuddy` / `io.sanyunbuddy.dev` | 旧安装身份 `io.bisheng` 不再使用 |
+| `userDataDirectory` | `sanyunbuddy` | `bisheng`（首次启动迁移） |
+| `developmentUserDataDirectory` | `sanyunbuddy-dev` | `bisheng-dev`（首次启动迁移） |
+| `protocolScheme` / `schemes` | `sanyunbuddy` / `sanyunbuddy-dev` | `bisheng` / `bisheng-dev` 仍注册为回调别名 |
+| 包名 / `artifactName` / `executableName` | `sanyunbuddy*` | `bisheng*` 不再产出 |
+| provider 路由 | `sanyunbuddy-enterprise` | `bisheng-enterprise` 仍注册以读取旧配置 |
+| 资产文件名 | `build/bisheng-*` | 保留不改 |
 
 > 显示名变化**不会**迁移或改写数据目录（`src/main/shell/product-identity.ts` 的既有契约）。
 
@@ -106,7 +108,7 @@
 
 - 测试：`test/enterprise-boundary-gate.test.mjs`、`enterprise-product-name*.test.*`、`enterprise-welcome-brand`、`enterprise-update-brand`、`enterprise-release-workflow`、`enterprise-client-bridge`、`enterprise-linux-installer`、`enterprise-mobile-pages`、`enterprise-v131-enterprise-chat-view`、`enterprise-web-auth`、`product-release`、`release`、`shell/*` 等，断言同步改新品牌名。
 - 文档：`docs/downstream-product-display-name.md`（显示名契约与品牌资产说明）、`docs/downstream-release-validation.md`（`JSIGN_NAME=三云Buddy`）。
-- 未改：`docs/desktop-product-identity.md`（属 `PUBLIC_OVERRIDE` 精确 oid 条目，改动需走评审）。
+- `docs/desktop-product-identity.md` 属 `PUBLIC_OVERRIDE` 精确 oid 条目；02 改身份契约时已同步更新 oid 与内容。
 
 ## 3. 合并上游冲突处理手册
 
@@ -125,16 +127,16 @@ git checkout sanyun-main && git merge main
 
 | 冲突位置 | 处理方式 |
 |---|---|
-| `package.json` / `electron-builder*.cjs` | 采用上游新字段与结构，把 `productName` 改回 `三云Buddy` / `三云Buddy Dev`；**`appId`、`userDataDirectory`、`protocolScheme`、包名、产物名必须保持原值** |
+| `package.json` / `electron-builder*.cjs` | 采用上游新字段与结构，把 `productName` 改回 `三云Buddy` / `三云Buddy Dev`；`appId`、`userDataDirectory`、`protocolScheme`、包名、产物名按 [02](02-internal-id-rename.md) 保持 `sanyunbuddy*`，两个 legacy 目录字段不能丢 |
 | `release.yml` | 采用上游流水线改动，重新应用产品名相关的 6 处（`.app` 名、SMOKE_EXE、Jsign、signed_test_build、两个标题） |
-| 企业插件文案 | 采用上游逻辑，展示文案换 `三云Buddy`；`bisheng-enterprise` 路由、`三云buddy` 小写比较键等内部标识保留 |
+| 企业插件文案 | 采用上游逻辑，展示文案换 `三云Buddy`；provider 路由见 02（新路由 `sanyunbuddy-enterprise`，旧路由 `bisheng-enterprise` 仅兼容保留）；`三云buddy` 小写比较键等内部标识保留 |
 | `work-ui-client.js` | 若上游改了品牌图形渲染，保留上游结构，把我们内嵌的三云图重新贴回；不要恢复旧的 path 数组 |
 | `build/*.png|ico|icns|gif` | 一律保留我方（ours）。上游更新的是 DSH/BISHENG 的图形，与我们无关 |
 | `build/splash.html` | 保留上游结构；确认动画文件名、480×276、字幕与背景三性质不变（`boot-cover.ts` 依赖） |
 | 门禁 `ALLOWED_PATTERNS` | 合并双方规则，确认 4 条品牌路径还在；若上游重构了门禁脚本，按新结构重新加并跑测试 |
 | 测试断言 | 品牌断言改 `三云Buddy`；上游新增契约断言保留 |
 | `PUBLIC_OVERRIDE` 列表 | **重点**：18 条按 blob oid 精确放行。若合并导致这些文件内容变化（例如 `docs/desktop-product-identity.md`、`src/main/shell/product-identity.ts`），oid 会失效、门禁报错——需要评审后更新 `scripts/downstream-public-overrides.mjs` 的 oid |
-| `docs/desktop-product-identity.md` 等 | 默认不改；确需改必须同步更新 oid 条目 |
+| `docs/desktop-product-identity.md` 等 | 已在 02 中按新身份契约更新并同步 oid；后续若再改必须同步更新 `scripts/downstream-public-overrides.mjs` |
 
 ### 3.3 上游新增品牌文案的巡检
 
