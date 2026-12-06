@@ -142,6 +142,8 @@ export const LEGACY_ACCOUNT_PHRASES = Object.freeze({
   'internal error': 'internal_error',
   'could not reach the bisheng platform': 'network_error',
   'bisheng dsh contract version is incompatible with this desktop build': 'contract_incompatible',
+  'could not reach the 三云buddy platform': 'network_error',
+  '三云buddy dsh contract version is incompatible with this desktop build': 'contract_incompatible',
   'enterprise credential vault could not be decrypted': 'vault_decrypt_failed'
 })
 

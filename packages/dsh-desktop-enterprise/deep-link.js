@@ -34,16 +34,16 @@ export function normalizeEnterpriseServerUrl(value, options = {}) {
   try {
     url = new URL(value)
   } catch {
-    throw new Error('The BiSheng platform address is not a valid URL.')
+    throw new Error('The 三云Buddy platform address is not a valid URL.')
   }
   if (url.username || url.password) {
-    throw new Error('The BiSheng platform address cannot contain credentials.')
+    throw new Error('The 三云Buddy platform address cannot contain credentials.')
   }
   if (url.search || url.hash) {
-    throw new Error('The BiSheng platform address must not contain a query or fragment.')
+    throw new Error('The 三云Buddy platform address must not contain a query or fragment.')
   }
   if (url.pathname !== '/' && url.pathname !== '') {
-    throw new Error('The BiSheng platform address must be an origin without a path.')
+    throw new Error('The 三云Buddy platform address must be an origin without a path.')
   }
   if (url.protocol === 'https:') {
     return url.origin
@@ -54,7 +54,7 @@ export function normalizeEnterpriseServerUrl(value, options = {}) {
     }
     throw new Error('HTTP addresses require explicit confirmation.')
   }
-  throw new Error('The BiSheng platform address must use HTTP or HTTPS.')
+  throw new Error('The 三云Buddy platform address must use HTTP or HTTPS.')
 }
 
 export function parseEnterpriseLoginDeepLink(value, options = {}) {

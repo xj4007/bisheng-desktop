@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it } from 'vitest'
 
 const source = await readFile('packages/dsh-desktop-enterprise/work-ui-client.js', 'utf8')
-const branding = source.slice(source.indexOf('const BISHENG_MARK_PATHS'), source.indexOf('function createSessionRequest('))
+const branding = source.slice(source.indexOf('const BISHENG_MARK_RECT'), source.indexOf('function createSessionRequest('))
 let root
 let host
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -53,6 +53,15 @@ it('keeps the fallback logo geometry identical to the authoritative brand asset'
   const render = fixture()
   render(undefined)
   const asset = new DOMParser().parseFromString(await readFile('build/bisheng-logo-mark.svg', 'utf8'), 'image/svg+xml')
-  expect([...host.querySelectorAll('path')].map(path => path.getAttribute('d')))
-    .toEqual([...asset.querySelectorAll('path')].map(path => path.getAttribute('d')))
+  const actual = host.querySelector('svg')
+  const expected = asset.querySelector('svg')
+  expect(actual.querySelectorAll('path')).toHaveLength(0)
+  for (const name of ['x', 'y', 'width', 'height', 'rx', 'fill']) {
+    expect(actual.querySelector('rect').getAttribute(name)).toBe(expected.querySelector('rect').getAttribute(name))
+  }
+  const image = actual.querySelector('image')
+  const assetImage = expected.querySelector('image')
+  for (const name of ['x', 'y', 'width', 'height', 'href']) {
+    expect(image.getAttribute(name)).toBe(assetImage.getAttribute(name))
+  }
 })

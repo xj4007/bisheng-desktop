@@ -3,10 +3,10 @@ const packageJson = require('./package.json')
 module.exports = {
   ...packageJson.build,
   appId: 'io.bisheng.dev',
-  productName: 'BISHENG Dev',
+  productName: '三云Buddy Dev',
   protocols: [
     {
-      name: 'BISHENG Dev Enterprise Login',
+      name: '三云Buddy Dev Enterprise Login',
       schemes: ['bisheng-dev']
     }
   ],
@@ -16,7 +16,7 @@ module.exports = {
   },
   extraMetadata: {
     name: 'bisheng-dev',
-    productName: 'BISHENG Dev',
+    productName: '三云Buddy Dev',
     dshDesktopChannel: 'development'
   },
   artifactName: 'bisheng-dev-${os}-${arch}.${ext}',

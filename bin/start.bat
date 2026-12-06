@@ -8,7 +8,7 @@ if "%HOST%"=="" set "HOST=127.0.0.1"
 set "NODE_ENV=production"
 
 echo ========================================================
-echo   BiSheng / DeepSeek Harness Web Service (Windows)
+echo   三云Buddy / DeepSeek Harness Web Service (Windows)
 echo ========================================================
 echo   Root:      %DIR%
 echo   Data:      %DSH_HOME%

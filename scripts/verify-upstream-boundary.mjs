@@ -12,6 +12,13 @@ const ALLOWED_PATTERNS = [
   /^packages\/dsh-desktop-workbenches\/(?:web-package-backend\.(?:mjs|d\.mts)|local-archive\.mjs)$/,
   /^build\/bisheng-/,
   /^build\/(?:app-icon\.png|icon\.(?:png|ico|icns)|dsh-desktop\.patch\.yml)$/,
+  // 三云Buddy 品牌母版交付的浅色/深色横版成品图，属于下游品牌展示层。
+  /^build\/logo-light\.png$/,
+  /^build\/logo-dark\.png$/,
+  // 三云Buddy 品牌启动动画，替换上游鲸鱼动画，属于下游品牌展示层。
+  /^build\/startup-whale\.gif$/,
+  // 三云Buddy 启动页，仅更新品牌动画说明，属于下游品牌展示层，不改变加载协议。
+  /^build\/splash\.html$/,
   /^build\/web-runtime\//,
   /^bin\/start\.(?:sh|bat)$/,
   /^ops\/ci\//,

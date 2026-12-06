@@ -201,11 +201,11 @@ export function serializeEnterpriseRequest(options, model, images = new Map(), o
     }
   }))
   if (tools && tools.length > 0 && !model.capabilities.tools) {
-    throw new LlmError(`BiSheng model "${model.id}" does not support tools.`, 'UNSUPPORTED_OPTION')
+    throw new LlmError(`三云Buddy model "${model.id}" does not support tools.`, 'UNSUPPORTED_OPTION')
   }
   const reasoningEffort = options.reasoningEffort ?? model.reasoning?.defaultEffort
   if (reasoningEffort !== undefined && !model.reasoning?.efforts.some((effort) => effort.id === reasoningEffort)) {
-    throw new LlmError(`BiSheng model "${model.id}" does not support reasoning effort "${reasoningEffort}".`, 'UNSUPPORTED_REASONING_EFFORT')
+    throw new LlmError(`三云Buddy model "${model.id}" does not support reasoning effort "${reasoningEffort}".`, 'UNSUPPORTED_REASONING_EFFORT')
   }
   return {
     model: options.model,
@@ -222,7 +222,7 @@ export function serializeEnterpriseRequest(options, model, images = new Map(), o
 }
 
 export async function* parseSseEvents(body, signal, limits) {
-  if (!body) throw new LlmError('BiSheng returned an empty event stream.', 'STREAM_CLOSED')
+  if (!body) throw new LlmError('三云Buddy returned an empty event stream.', 'STREAM_CLOSED')
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
@@ -236,7 +236,7 @@ export async function* parseSseEvents(body, signal, limits) {
       const { value, done } = await reader.read()
       signal?.throwIfAborted()
       total += value?.byteLength ?? 0
-      if (limits && total > limits.total) throw new LlmError('BiSheng stream exceeds the size limit.', 'INVALID_RESPONSE')
+      if (limits && total > limits.total) throw new LlmError('三云Buddy stream exceeds the size limit.', 'INVALID_RESPONSE')
       let decoded = (pendingCr ? '\r' : '') + decoder.decode(value ?? new Uint8Array(), { stream: !done })
       pendingCr = !done && decoded.endsWith('\r')
       if (pendingCr) decoded = decoded.slice(0, -1)
@@ -244,7 +244,7 @@ export async function* parseSseEvents(body, signal, limits) {
       let boundary
       while ((boundary = buffer.indexOf('\n\n')) >= 0) {
         const frame = buffer.slice(0, boundary)
-        if (limits && Buffer.byteLength(frame) > limits.event) throw new LlmError('BiSheng event exceeds the size limit.', 'INVALID_RESPONSE')
+        if (limits && Buffer.byteLength(frame) > limits.event) throw new LlmError('三云Buddy event exceeds the size limit.', 'INVALID_RESPONSE')
         buffer = buffer.slice(boundary + 2)
         if (!frame || frame.startsWith(':')) continue
         let event = 'message'
@@ -255,11 +255,11 @@ export async function* parseSseEvents(body, signal, limits) {
         }
         if (data.length > 0) yield { event, data: data.join('\n') }
       }
-      if (limits && Buffer.byteLength(buffer) > limits.event) throw new LlmError('BiSheng event exceeds the size limit.', 'INVALID_RESPONSE')
+      if (limits && Buffer.byteLength(buffer) > limits.event) throw new LlmError('三云Buddy event exceeds the size limit.', 'INVALID_RESPONSE')
       if (done) break
     }
     if (buffer.trim() && !buffer.trimStart().startsWith(':')) {
-      throw new LlmError('BiSheng event stream ended with an incomplete frame.', 'STREAM_CLOSED')
+      throw new LlmError('三云Buddy event stream ended with an incomplete frame.', 'STREAM_CLOSED')
     }
   } finally {
     signal?.removeEventListener('abort', onAbort)
@@ -388,7 +388,7 @@ function formatEnterpriseChatFailure(status, payload, language) {
   const raw = rawChatMessage(payload)
   const local = LOCAL_CHAT_FAILURES[raw]
   if (local) return zh ? local.zh : local.en
-  const fallback = zh ? `毕昇模型请求失败（${status}）。` : `BiSheng model request failed (${status}).`
+  const fallback = zh ? `三云Buddy 模型请求失败（${status}）。` : `三云Buddy model request failed (${status}).`
   if (!raw || messageLooksLikeHtml(raw)) {
     const stripped = raw ? sanitizeChatMessage(raw) : ''
     return stripped || fallback
@@ -408,7 +408,7 @@ function platformChatCode(payload) {
 }
 
 function classifyChatFailure(code, status) {
-  // Compaction retries only this harness code. The chat UI localizes the BiSheng sentence on its own.
+  // Compaction retries only this harness code. The chat UI localizes the 三云Buddy sentence on its own.
   if (code === 'context_length_exceeded') return 'CONTEXT_WINDOW_EXCEEDED'
   if (CHAT_PLATFORM_CODES.has(code)) return code
   if (code !== 'request_failed') return code
@@ -586,7 +586,7 @@ export class EnterpriseLlmAdapter extends LlmAdapter {
 
   resolveModel(provider, id) {
     const model = this.options.models().find((candidate) => candidate.id === id)
-    if (!model) throw new LlmError(`BiSheng provider has no authorized model "${id}".`, 'UNKNOWN_MODEL')
+    if (!model) throw new LlmError(`三云Buddy provider has no authorized model "${id}".`, 'UNKNOWN_MODEL')
     // Harness 0.2.2 compaction requires positive capacity. Keep unified's runtime
     // fallback for older servers; the catalog itself never invents metadata.
     const contextWindow = (
@@ -617,7 +617,7 @@ export class EnterpriseLlmAdapter extends LlmAdapter {
 
   async *stream(options) {
     const model = this.options.models().find((candidate) => candidate.id === options.model)
-    if (!model) throw new LlmError(`BiSheng provider has no authorized model "${options.model}".`, 'UNKNOWN_MODEL')
+    if (!model) throw new LlmError(`三云Buddy provider has no authorized model "${options.model}".`, 'UNKNOWN_MODEL')
     let session
     try {
       session = this.options.resolveAuditSession?.(options.sessionId)
@@ -669,7 +669,7 @@ export class EnterpriseLlmAdapter extends LlmAdapter {
     if (!response.ok) throw await responseFailure(response, localizeContentSafety)
     const contentType = response.headers.get('content-type') ?? ''
     if (!contentType.toLowerCase().startsWith('text/event-stream')) {
-      throw new LlmError('BiSheng returned a non-SSE model response.', 'INVALID_RESPONSE', {
+      throw new LlmError('三云Buddy returned a non-SSE model response.', 'INVALID_RESPONSE', {
         status: response.status
       })
     }
@@ -697,7 +697,7 @@ export class EnterpriseLlmAdapter extends LlmAdapter {
       try {
         payload = JSON.parse(event.data)
       } catch {
-        throw new LlmError('BiSheng event stream contains invalid JSON.', 'INVALID_RESPONSE')
+        throw new LlmError('三云Buddy event stream contains invalid JSON.', 'INVALID_RESPONSE')
       }
       if (event.event === 'error' || payload?.error) {
         for (const block of blocks) {
@@ -781,9 +781,9 @@ export class EnterpriseLlmAdapter extends LlmAdapter {
       }
     }
 
-    if (!done || !stopped) throw new LlmError('BiSheng event stream closed before completion.', 'STREAM_CLOSED')
+    if (!done || !stopped) throw new LlmError('三云Buddy event stream closed before completion.', 'STREAM_CLOSED')
     if (blocks.length === 0 && stopped.kind !== 'error') {
-      throw new LlmError('BiSheng event stream completed without model output.', 'EMPTY_RESPONSE')
+      throw new LlmError('三云Buddy event stream completed without model output.', 'EMPTY_RESPONSE')
     }
     for (const block of blocks) {
       if (block.type === 'text') {
@@ -791,11 +791,11 @@ export class EnterpriseLlmAdapter extends LlmAdapter {
       } else if (block.type === 'reasoning') {
         yield { type: 'block-end', index: block.index, block: { type: 'reasoning', text: block.text } }
       } else if (stopped.kind !== 'error' && stopped.kind !== 'max-tokens') {
-        if (!block.id || !block.name) throw new LlmError('BiSheng returned an incomplete tool call.', 'INVALID_RESPONSE')
+        if (!block.id || !block.name) throw new LlmError('三云Buddy returned an incomplete tool call.', 'INVALID_RESPONSE')
         try {
           JSON.parse(block.arguments)
         } catch {
-          throw new LlmError('BiSheng returned incomplete tool arguments.', 'INVALID_RESPONSE')
+          throw new LlmError('三云Buddy returned incomplete tool arguments.', 'INVALID_RESPONSE')
         }
         yield {
           type: 'block-end',

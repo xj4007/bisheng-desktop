@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { DesktopHostProcess } from '../src/main/shell/backend/host-process'
 
-it.each(['BISHENG', 'BISHENG Dev'])('carries %s into the real Host child environment', async productName => {
+it.each(['三云Buddy', '三云Buddy Dev'])('carries %s into the real Host child environment', async productName => {
   const directory = await mkdtemp(join(tmpdir(), 'enterprise-product-name-'))
   const report = join(directory, 'report.json')
   const host = new DesktopHostProcess({

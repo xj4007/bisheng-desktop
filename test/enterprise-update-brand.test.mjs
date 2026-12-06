@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it.each(['BISHENG', 'BISHENG Dev'])('renders %s with the authoritative logo across built dialog surfaces', async productName => {
+it.each(['三云Buddy', '三云Buddy Dev'])('renders %s with the authoritative logo across built dialog surfaces', async productName => {
   const config = await loadConfigFromFile({ command: 'build', mode: 'production' }, 'electron.vite.config.ts')
   const bundle = await build({
     configFile: false, logLevel: 'silent', resolve: config.config.preload.resolve,
@@ -50,9 +50,15 @@ it.each(['BISHENG', 'BISHENG Dev'])('renders %s with the authoritative logo acro
     expect(document.getElementById(id).style.display).not.toBe('none')
     const icon = shadow.querySelector('.app-icon')
     expect(icon.querySelector('svg').getAttribute('viewBox')).toBe('0 0 2400 2400')
-    expect([...icon.querySelectorAll('path')].map(path => path.getAttribute('d')))
-      .toEqual([...asset.querySelectorAll('path')].map(path => path.getAttribute('d')))
-    expect(icon.querySelector('rect').getAttribute('fill')).toBe('#000000')
+    expect(icon.querySelectorAll('path')).toHaveLength(0)
+    for (const name of ['x', 'y', 'width', 'height', 'rx', 'fill']) {
+      expect(icon.querySelector('rect').getAttribute(name)).toBe(asset.querySelector('rect').getAttribute(name))
+    }
+    const image = icon.querySelector('image')
+    const assetImage = asset.querySelector('image')
+    for (const name of ['x', 'y', 'width', 'height', 'href']) {
+      expect(image.getAttribute(name)).toBe(assetImage.getAttribute(name))
+    }
     // The upstream shell sets all SVG paths to currentColor and adds a green pad.
     expect(icon.querySelector('style').textContent).toContain('padding:0; background:transparent')
     expect(icon.querySelector('style').textContent).toContain('fill:white')

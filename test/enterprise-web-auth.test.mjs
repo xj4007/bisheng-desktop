@@ -42,7 +42,7 @@ async function pluginFixture({ expired = false, sessionExpired = false, fetchImp
   return { file, fetchMock, route, dispose: () => effects.forEach(dispose => dispose?.()), auth: mounted.auth, account: mounted.account }
 }
 
-it.each([['', 'BISHENG'], ['Example & <Web>', 'Example &amp; &lt;Web&gt;']])('uses the Web host identity for device metadata and escaped callback title: %j', async (name, escaped) => {
+it.each([['', '三云Buddy'], ['Example & <Web>', 'Example &amp; &lt;Web&gt;']])('uses the Web host identity for device metadata and escaped callback title: %j', async (name, escaped) => {
   vi.stubEnv('DSH_DESKTOP_PRODUCT_NAME', name)
   const nativeFetch = globalThis.fetch
   let authorization
@@ -56,7 +56,7 @@ it.each([['', 'BISHENG'], ['Example & <Web>', 'Example &amp; &lt;Web&gt;']])('us
   } })
   const response = await fixture.route('/api/enterprise.login.start', { base })
   expect(response.status).toBe(200)
-  expect(authorization.device_name).toBe(name || 'BISHENG')
+  expect(authorization.device_name).toBe(name || '三云Buddy')
   const callback = new URL(authorization.redirect_uri)
   callback.search = new URLSearchParams({ auth_id: 'auth', state: authorization.state }).toString()
   const page = await nativeFetch(callback, { headers: { connection: 'close' } }).then(response => response.text())

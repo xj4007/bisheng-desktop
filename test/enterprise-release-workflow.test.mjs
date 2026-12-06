@@ -122,7 +122,7 @@ describe('private desktop release YAML contracts', () => {
       expect(named(job, 'Verify release assets before publication').run).toContain('--artifact-prefix ' + prefix)
     }
     const signing = named('sign-windows', 'Sign Windows installer with SafeNet UKey')
-    expect(signing.run).toContain("--name 'BISHENG'")
+    expect(signing.run).toContain("--name '三云Buddy'")
     expect(signing.run).toContain('--url https://www.dshdesktop.com')
     const upload = named('publish-signed-test', 'Upload test installers, verify downloads, and send Feishu notification')
     expect(upload.run).toContain('--artifact-prefix ' + prefix + ' --product-name ' + manifest.build.productName)

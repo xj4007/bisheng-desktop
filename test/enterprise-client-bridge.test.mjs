@@ -106,7 +106,7 @@ function subscriptions() {
 }
 
 describe('enterprise client desktop bridge behavior', () => {
-  it.each([['en', 'Example Dev', 'Example Dev version'], ['zh', 'Example Dev', 'Example Dev 版本'], ['en', undefined, 'BISHENG version'], ['zh', '   ', 'BISHENG 版本']])('uses the renderer identity in the %s About label (%j)', async (language, name, expected) => {
+  it.each([['en', 'Example Dev', 'Example Dev version'], ['zh', 'Example Dev', 'Example Dev 版本'], ['en', undefined, '三云Buddy version'], ['zh', '   ', '三云Buddy 版本']])('uses the renderer identity in the %s About label (%j)', async (language, name, expected) => {
     const client = loadClient({ __DSH_PRODUCT_NAME__: name, dshDesktopEnterprise: { settingsInfo: async () => ({ desktopVersion: '1.2.3' }) } }, language)
     client.effects.get('enterprise: settings copy')()
     const slot = client.slots.find(slot => slot.options.id === 'desktop-about' && slot.options.name === 'settings.section')
