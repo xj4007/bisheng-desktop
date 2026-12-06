@@ -1,7 +1,8 @@
 name: Backfill release archive
 
 # One-shot: copy an existing GitHub Release into the ModelScope rollback
-# archive (releases/archive/<version>/) and rebuild releases/versions.json,
+# archive (releases/sanyunbuddy/archive/<version>/) and rebuild
+# releases/sanyunbuddy/versions.json,
 # so a version published before the versioned-update pipeline landed can be
 # offered as a rollback target. Mirrors the archive+index step of `publish`.
 
@@ -67,14 +68,14 @@ jobs:
           api.upload_folder(
               repo_id=repo_id,
               folder_path=str(src),
-              path_in_repo=f"releases/archive/{version}",
+              path_in_repo=f"releases/sanyunbuddy/archive/{version}",
               commit_message=f"Backfill archive {tag}",
               token=token,
           )
-          print(f"✅ Archived {src} -> {repo_id}/releases/archive/{version}")
+          print(f"✅ Archived {src} -> {repo_id}/releases/sanyunbuddy/archive/{version}")
 
           sys.path.insert(0, ".github/scripts")
           from bisheng_append_version_index import append_version_index
           append_version_index(api, repo_id, token, version)
-          print("✅ Appended release to releases/versions.json")
+          print("✅ Appended release to releases/sanyunbuddy/versions.json")
           PY

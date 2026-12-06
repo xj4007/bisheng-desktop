@@ -31,7 +31,7 @@
     "legacyDevelopmentUserDataDirectory": "bisheng-dev"
   },
   "dshDesktopUpdates": {
-    "updatesBaseUrl": "https://dshdesktop.com/work/updates/",
+    "updatesBaseUrl": "https://sanyunbuddy.sycjlht.com/zh/enterprise/",
     "strategy": "feed"
   },
   "dshDesktopHostPlugins": [
@@ -362,7 +362,7 @@
         "legacyDevelopmentUserDataDirectory": "bisheng-dev"
       },
       "dshDesktopUpdates": {
-        "updatesBaseUrl": "https://dshdesktop.com/work/updates/",
+        "updatesBaseUrl": "https://sanyunbuddy.sycjlht.com/zh/enterprise/",
         "strategy": "feed"
       },
       "dshDesktopHostPlugins": [
@@ -534,7 +534,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://dshdesktop.com/work/updates/latest/"
+        "url": "https://sanyunbuddy.sycjlht.com/zh/enterprise/latest/"
       }
     ],
     "detectUpdateChannel": false,

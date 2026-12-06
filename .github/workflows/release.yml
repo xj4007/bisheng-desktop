@@ -1027,30 +1027,31 @@ jobs:
           api.upload_folder(
               repo_id=repo_id,
               folder_path=str(src),
-              path_in_repo="releases/latest",
+              path_in_repo="releases/sanyunbuddy/latest",
               commit_message=f"Release {tag}",
               token=token,
           )
-          print(f"✅ Uploaded {src} -> {repo_id}/releases/latest")
+          print(f"✅ Uploaded {src} -> {repo_id}/releases/sanyunbuddy/latest")
 
           # Immutable per-version archive so the desktop client can roll back.
           api.upload_folder(
               repo_id=repo_id,
               folder_path=str(src),
-              path_in_repo=f"releases/archive/{version}",
+              path_in_repo=f"releases/sanyunbuddy/archive/{version}",
               commit_message=f"Archive {tag}",
               token=token,
           )
-          print(f"✅ Archived {src} -> {repo_id}/releases/archive/{version}")
+          print(f"✅ Archived {src} -> {repo_id}/releases/sanyunbuddy/archive/{version}")
 
           import sys
           sys.path.insert(0, ".github/scripts")
           from bisheng_append_version_index import append_version_index
           append_version_index(api, repo_id, token, version)
-          print("✅ Appended release to releases/versions.json")
+          print("✅ Appended release to releases/sanyunbuddy/versions.json")
           PY
 
-      # BiSheng follows its product feed, matching historical installers.
+      # 三云Buddy follows its own ModelScope feed behind the Sanyun download
+      # site. The legacy upstream-branded feed stays at releases/latest.
       # Do not configure rollout in the upstream DSH policy service.
 
       - name: Build Feishu release note prompt
@@ -1193,7 +1194,7 @@ jobs:
           tag = os.environ["PRERELEASE_TAG"]
           src = pathlib.Path("release-assets")
 
-          for path_in_repo in (f"releases/prerelease/{tag}", "releases/prerelease/latest"):
+          for path_in_repo in (f"releases/sanyunbuddy/prerelease/{tag}", "releases/sanyunbuddy/prerelease/latest"):
               api.upload_folder(
                   repo_id=repo_id,
                   folder_path=str(src),
