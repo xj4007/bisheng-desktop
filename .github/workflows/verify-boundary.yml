@@ -2,7 +2,8 @@ name: Downstream Boundary Gatekeeper
 
 on:
   pull_request:
-    branches: [main, V1.3.1, codex/bisheng-unified]
+    # 二开 PR 一律合回 sanyun-main，门禁必须在集成分支上拦截底座漂移。
+    branches: [main, V1.3.1, codex/bisheng-unified, sanyun-main]
   workflow_dispatch:
 
 permissions:

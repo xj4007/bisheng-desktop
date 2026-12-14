@@ -21,6 +21,8 @@ const ALLOWED_PATTERNS = [
   /^build\/startup-whale\.gif$/,
   // 三云Buddy 启动页，仅更新品牌动画说明，属于下游品牌展示层，不改变加载协议。
   /^build\/splash\.html$/,
+  // 网页版数据导入页：操作按钮固定在卡片底部、内容区滚动，避免小窗口下按钮落到视口外。
+  /^build\/web-import\.html$/,
   /^build\/web-runtime\//,
   /^bin\/start\.(?:sh|bat)$/,
   /^ops\/ci\//,
@@ -39,6 +41,7 @@ const ALLOWED_PATTERNS = [
   /^docs\/architecture-setup-plan\.md$/,
   /^test\/(?:enterprise-|web-runtime-)[^/]+\.(?:mjs|js|ts|mts)$/,
   /^test\/release\.test\.ts$/,
+  /^test\/shell\/web-import-page\.test\.ts$/,
   /^test\/signed-test-build\.test\.ts$/,
   /^test\/(?:product-release|verify-release-assets)\.test\.mjs$/,
   /^(?:package\.json|package-lock\.json|tsconfig\.node\.json|electron\.vite\.config\.ts|electron-builder(?:\.[^/]+)?\.cjs|AGENTS\.md|\.gitignore)$/

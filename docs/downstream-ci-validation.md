@@ -10,6 +10,8 @@
 
 三个工作流均使用 `contents: read`，checkout 不保留凭据，固定 Node 24.15.0；构建依赖中的 pnpm 必须为 10.34.5。上游抓取失败会使门禁失败，不会回退到其他分支或吞掉错误。工作流不读取签名、发布或生产服务凭据，不创建 draft release，不调用 ModelScope、飞书通知或 rollout。Web 工作流不再以 tag push 触发正式发布。
 
+> 三云Buddy 二开：`verify-boundary` 与 `bisheng-ci` 的 `pull_request.branches` 另含 `sanyun-main`（二开集成分支），PR 合回该分支时同样执行门禁与检查。见 [`docs/mychange/04-sanyun-main-ci.md`](mychange/04-sanyun-main-ci.md)。
+
 ## Windows Web 输入与验收
 
 在干净 runner 执行完整 `npm ci`（包括 postinstall），然后准备独立的生产依赖树以及完整 Office/PPT Web 包。准备步骤不得依赖开发机 Downloads、离线基座或已有 node_modules；具体生产依赖和包生成契约由仓库维护的准备脚本负责。缺少 Office/PPT 入口、资源或原生依赖必须失败，不允许跳过。
