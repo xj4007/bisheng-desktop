@@ -3,7 +3,7 @@ name: BiSheng core checks
 on:
   pull_request:
     # 二开 PR 一律合回 sanyun-main，类型检查、构建与回归需在集成分支上执行。
-    branches: [main, V1.3.1, codex/bisheng-unified, sanyun-main]
+    branches: [main, V1.3.1, V1.3.2, codex/bisheng-unified, sanyun-main]
   workflow_dispatch:
     inputs:
       extended:
