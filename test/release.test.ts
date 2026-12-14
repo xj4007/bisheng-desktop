@@ -273,8 +273,10 @@ describe('GitHub release contract', () => {
       await readFile(path.join(projectRoot, 'package.json'), 'utf8')
     ) as {
       dependencies: Record<string, string>
+      dshDesktopUpdates: { updatesBaseUrl: string; strategy: string }
       build: {
         publish: Array<{ provider: string; url?: string; owner?: string; repo?: string }>
+        extraMetadata: { dshDesktopUpdates: { updatesBaseUrl: string; strategy: string } }
         win: { verifyUpdateCodeSignature: boolean; signtoolOptions: { publisherName: string } }
       }
     }
@@ -285,8 +287,13 @@ describe('GitHub release contract', () => {
 
     expect(packageJson.dependencies['electron-updater']).toBeTruthy()
     expect(packageJson.build.publish).toEqual([
-      { provider: 'generic', url: 'https://dshdesktop.com/work/updates/latest/' }
+      { provider: 'generic', url: 'https://sanyunbuddy.sycjlht.com/zh/enterprise/latest/' }
     ])
+    expect(packageJson.dshDesktopUpdates).toEqual({
+      updatesBaseUrl: 'https://sanyunbuddy.sycjlht.com/zh/enterprise/',
+      strategy: 'feed'
+    })
+    expect(packageJson.build.extraMetadata.dshDesktopUpdates).toEqual(packageJson.dshDesktopUpdates)
     expect(packageJson.build.win.verifyUpdateCodeSignature).toBe(true)
     expect(packageJson.build.win.signtoolOptions.publisherName).toBe('Beijing Shuju Xiangsu Intelligence Technology Co., Ltd.')
     for (const asset of [
@@ -643,7 +650,7 @@ describe('prerelease parity workflow', () => {
 
   it('mirrors a prerelease to an isolated ModelScope directory', async () => {
     const yml = await load()
-    expect(yml).toContain('releases/prerelease/')
+    expect(yml).toContain('releases/sanyunbuddy/prerelease/')
   })
 
   it('parametrises the Windows smoke test executable', async () => {
@@ -661,13 +668,13 @@ describe('rollback catalog publication', () => {
       path.join(projectRoot, '.github/workflows/release.yml'),
       'utf8'
     )
-    expect(yml).toContain('releases/archive/')
+    expect(yml).toContain('releases/sanyunbuddy/archive/')
     // Products may wrap the publisher; retain the archive-before-index contract.
-    const archive = yml.indexOf('path_in_repo=f"releases/archive/{version}"')
+    const archive = yml.indexOf('path_in_repo=f"releases/sanyunbuddy/archive/{version}"')
     const publishIndex = yml.indexOf('append_version_index(api, repo_id, token, version)')
     expect(archive).toBeGreaterThanOrEqual(0)
     expect(publishIndex).toBeGreaterThan(archive)
-    expect(yml).toContain('releases/versions.json')
+    expect(yml).toContain('releases/sanyunbuddy/versions.json')
   })
 })
 

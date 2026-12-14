@@ -56,7 +56,7 @@ artifact-prefix 限制为最多 64 字符的小写 ASCII 字母/数字与单连�
 
 已核实无需品牌路径 API 改动的消费者：[archive-windows-release](../scripts/release/archive-windows-release.mjs) 接收目录、保留固定 win-unpacked archive 结构并验证 gzip/tar；[finalize-windows-release](../scripts/release/finalize-windows-release.mjs) 查找唯一 installer，重新计算 blockmap/size/sha512；[merge-mac-update-metadata](../scripts/release/merge-mac-update-metadata.mjs) 依据 metadata URL 的架构与 ZIP 后缀合并；[inject-popup-notes](../scripts/release/inject-popup-notes.mjs) 操作标准 latest feeds；[validate_publish_source](../.github/scripts/validate_publish_source.py) 检查 tag SHA、来源运行、当前 attempt 成功 jobs 和 signed artifact ID；[append_version_index](../.github/scripts/append_version_index.py) 从现有 catalog 追加、失败不清空历史。这些 gates 全部保留。
 
-ModelScope repo_id 与更新源仍保留现有显式配置；不能在没有产品部署事实的情况下猜测替换目标。[package.json](../package.json) 中 https://dshdesktop.com/work/updates/latest/ 与当前 workflow 的 ModelScope 镜像之间是否已有网关映射，需要正式发布前由维护者确认。该检查不能用本地路径契约证明。
+三云Buddy 的更新源已明确为自有下载站 `https://sanyunbuddy.sycjlht.com/zh/enterprise/`，ModelScope 镜像目录为 `releases/sanyunbuddy`。[package.json](../package.json)、[release workflow](../.github/workflows/release.yml) 与 [更新源说明](downstream-update-sources.md) 必须保持同一套 URL。下载站 nginx 到 ModelScope 的 302 映射属于服务器部署，不能用本地路径契约证明；部署后要实测 `latest/latest.yml` 返回 YAML、`versions.json` 返回 JSON，且不能回落到下载页 HTML。
 
 ## 本地验证与远程验收边界
 
