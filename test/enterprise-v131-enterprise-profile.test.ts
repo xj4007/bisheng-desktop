@@ -303,4 +303,68 @@ describe('enterprise service display profile refresh', () => {
     for (let i = 0; i < 5; i++) await r.service.readState()
     expect(r.requests).toEqual([])
   })
+
+  it('keeps tenant_type in stored credentials', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'enterprise-vault-'))
+    cleanups.push(() => rm(directory, { recursive: true, force: true }))
+    const vault = new SecureEnterpriseCredentialVault(join(directory, ENTERPRISE_VAULT_FILENAME), {
+      isEncryptionAvailable: () => true,
+      encryptString: value => Buffer.from(value),
+      decryptString: value => Buffer.from(value as Buffer).toString('utf8')
+    })
+    await vault.replace(0, {
+      base: BASE, access_token: 'fixture-access', refresh_token: 'fixture-refresh',
+      access_expires_at: new Date(START + 24 * 60 * 60_000).toISOString(),
+      refresh_expires_at: new Date(START + 48 * 60 * 60_000).toISOString(),
+      user: { id: 'user-1', username: 'alice', display_name: 'Stored Alice' },
+      tenant: { id: 'tenant-1', name: 'Personal', tenant_type: 'personal' }
+    })
+    expect((await vault.read()).session?.tenant).toEqual({ id: 'tenant-1', name: 'Personal', tenant_type: 'personal' })
+  })
+
+  it('publishes unconfigured flags and tenant_type from personal-plan responses', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'enterprise-unconfigured-'))
+    cleanups.push(() => rm(directory, { recursive: true, force: true }))
+    const vault = new SecureEnterpriseCredentialVault(join(directory, ENTERPRISE_VAULT_FILENAME), {
+      isEncryptionAvailable: () => true,
+      encryptString: value => Buffer.from(value),
+      decryptString: value => Buffer.from(value as Buffer).toString('utf8')
+    })
+    await vault.replace(0, {
+      base: BASE, access_token: 'fixture-access', refresh_token: 'fixture-refresh',
+      access_expires_at: new Date(START + 24 * 60 * 60_000).toISOString(),
+      refresh_expires_at: new Date(START + 48 * 60 * 60_000).toISOString(),
+      user: { id: 'user-1', username: 'alice', display_name: 'Stored Alice' },
+      tenant: { id: 'tenant-1', name: 'Personal', tenant_type: 'personal' }
+    })
+    const service = new EnterpriseService({
+      vault, now: () => START, allowInsecureLoopback: false,
+      fetchImpl: async (input) => {
+        const path = new URL(String(input)).pathname
+        if (path === '/api/v1/dsh/models') return Response.json({ object: 'list', data: [], models_unconfigured: true })
+        if (path === '/api/v1/dsh/usage') return Response.json({
+          used: 0, limit: 0, source: 'live', quota_state: 'available',
+          quota_unconfigured: true, models_unconfigured: true
+        })
+        if (path === '/api/v1/dsh/profile') return Response.json({
+          user: { id: 'user-1', username: 'alice', display_name: 'Alice' },
+          tenant: { id: 'tenant-1', name: 'Personal', tenant_type: 'personal' }
+        })
+        if (path === '/api/v1/dsh/config') return Response.json({ enabled: false })
+        if (path === '/api/v1/dsh/logout') return Response.json({})
+        throw new Error(`Unexpected request: ${path}`)
+      }
+    })
+    cleanups.push(() => service.stop())
+    await service.restore()
+    const state = await service.refreshModels(true)
+    expect(state).toMatchObject({
+      connected: true,
+      models: [],
+      modelsAvailable: false,
+      modelsUnconfigured: true,
+      tenant: { id: 'tenant-1', name: 'Personal', tenant_type: 'personal' },
+      usage: { quota_unconfigured: true, models_unconfigured: true }
+    })
+  })
 })

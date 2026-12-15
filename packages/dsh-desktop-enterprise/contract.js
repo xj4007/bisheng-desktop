@@ -83,7 +83,10 @@ function identity(value, kind) {
   }
   return {
     id: requiredString(value.id, 'tenant id', 256),
-    name: requiredString(value.name, 'tenant name', 256)
+    name: requiredString(value.name, 'tenant name', 256),
+    ...(value.tenant_type === 'personal' || value.tenant_type === 'standard'
+      ? { tenant_type: value.tenant_type }
+      : {})
   }
 }
 
@@ -301,14 +304,22 @@ export function parseModels(value) {
 }
 
 export function parseModelsLenient(value) {
+  return parseModelsResponseLenient(value).models
+}
+
+export function parseModelsResponseLenient(value) {
   if (!isObject(value) || value.object !== 'list' || !Array.isArray(value.data)) {
-    return []
+    return { models: [], modelsUnconfigured: isObject(value) && value.models_unconfigured === true }
   }
   const seen = new Set()
-  return value.data.flatMap((entry) => {
+  const models = value.data.flatMap((entry) => {
     const parsed = parseModelEntry(entry, seen)
     return parsed ? [parsed] : []
   })
+  return {
+    models,
+    modelsUnconfigured: isObject(value) && value.models_unconfigured === true
+  }
 }
 
 function optionalPositiveInteger(value) {
@@ -368,13 +379,19 @@ export function parseUsage(value) {
     remaining: nullableInteger('remaining'),
     source,
     as_of: nullableTimestamp('as_of'),
-    quota_state: quotaState
+    quota_state: quotaState,
+    ...(typeof value.quota_unconfigured === 'boolean' ? { quota_unconfigured: value.quota_unconfigured } : {}),
+    ...(typeof value.models_unconfigured === 'boolean' ? { models_unconfigured: value.models_unconfigured } : {})
   }
 }
 
 export function parseUsageLenient(value) {
   const raw = unwrapUsage(value)
   if (!isObject(raw)) return unavailableUsage()
+  const flag = (key) => typeof raw[key] === 'boolean' ? raw[key]
+    : isObject(value) && typeof value[key] === 'boolean' ? value[key] : undefined
+  const quotaUnconfigured = flag('quota_unconfigured')
+  const modelsUnconfigured = flag('models_unconfigured')
   const used = optionalInteger(raw.used ?? raw.used_tokens ?? raw.consumed)
   const limit = optionalInteger(raw.limit ?? raw.total ?? raw.quota ?? raw.max)
   const remaining = optionalInteger(raw.remaining ?? raw.left)
@@ -396,7 +413,9 @@ export function parseUsageLenient(value) {
     remaining,
     source,
     as_of: optionalTimestamp(raw.as_of),
-    quota_state: quotaState
+    quota_state: quotaState,
+    ...(quotaUnconfigured === undefined ? {} : { quota_unconfigured: quotaUnconfigured }),
+    ...(modelsUnconfigured === undefined ? {} : { models_unconfigured: modelsUnconfigured })
   }
 }
 

@@ -8,6 +8,7 @@ import {
   parseThirdPartyPolicy,
   parseModels,
   parseModelsLenient,
+  parseModelsResponseLenient,
   parseToken,
   parseUsage,
   parseUsageLenient
@@ -513,6 +514,66 @@ describe('BiSheng compatible client API mock', () => {
         usage: { used: 12, limit: 99 }
       }]
     })[0]?.usage).toMatchObject({ used: 12, limit: 99, source: 'live' })
+  })
+
+  it('keeps personal-plan unconfigured flags and tenant type optional', () => {
+    const tokenBase = {
+      token_type: 'Bearer',
+      expires_in: 3600,
+      refresh_expires_in: 86400,
+      access_token: 'access',
+      refresh_token: 'refresh',
+      session_id: 'session',
+      session_expires_at: '2026-12-17T00:00:00Z',
+      user: { id: 'u1', username: 'alice', display_name: 'Alice' }
+    }
+    expect(parseToken({
+      ...tokenBase,
+      tenant: { id: 't1', name: 'Personal', tenant_type: 'personal' }
+    }, 'https://platform.example.com', 0).tenant).toEqual({ id: 't1', name: 'Personal', tenant_type: 'personal' })
+    expect(parseToken({
+      ...tokenBase,
+      tenant: { id: 't2', name: 'Standard', tenant_type: 'standard' }
+    }, 'https://platform.example.com', 0).tenant).toEqual({ id: 't2', name: 'Standard', tenant_type: 'standard' })
+    expect(parseToken({
+      ...tokenBase,
+      tenant: { id: 't3', name: 'Legacy' }
+    }, 'https://platform.example.com', 0).tenant).not.toHaveProperty('tenant_type')
+
+    const usage = {
+      month: '2026-12',
+      billing_timezone: 'Asia/Shanghai',
+      period_start: '2026-11-30T16:00:00Z',
+      reset_at: '2026-12-31T16:00:00Z',
+      used: 0,
+      limit: 0,
+      remaining: 0,
+      source: 'live',
+      as_of: '2026-12-16T00:00:00Z',
+      quota_state: 'available'
+    }
+    expect(parseUsage({ ...usage, quota_unconfigured: true, models_unconfigured: true })).toMatchObject({
+      quota_unconfigured: true,
+      models_unconfigured: true
+    })
+    expect(parseUsageLenient({ data: { ...usage, quota_unconfigured: true, models_unconfigured: true } })).toMatchObject({
+      quota_unconfigured: true,
+      models_unconfigured: true
+    })
+    expect(parseUsageLenient({ quota_unconfigured: true, data: { used: 0, limit: 0 } })).toMatchObject({
+      quota_unconfigured: true
+    })
+    expect(parseUsageLenient({ used: 0, limit: 0 })).not.toHaveProperty('quota_unconfigured')
+
+    expect(parseModelsResponseLenient({ object: 'list', data: [], models_unconfigured: true })).toEqual({
+      models: [],
+      modelsUnconfigured: true
+    })
+    expect(parseModelsResponseLenient({ object: 'list', data: [], models_unconfigured: false })).toEqual({
+      models: [],
+      modelsUnconfigured: false
+    })
+    expect(parseModelsLenient({ object: 'list', data: [], models_unconfigured: true })).toEqual([])
   })
 
   it('preserves context_window and max_tokens declarations from model root or capabilities', () => {

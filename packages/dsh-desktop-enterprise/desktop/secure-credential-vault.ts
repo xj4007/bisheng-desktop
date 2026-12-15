@@ -10,6 +10,7 @@ export interface EnterpriseIdentity {
   username?: string
   display_name?: string
   name?: string
+  tenant_type?: 'personal' | 'standard'
 }
 
 export interface EnterpriseCredentialSession {
@@ -60,7 +61,10 @@ function parseIdentity(value: unknown): EnterpriseIdentity | undefined {
     ...(optionalString(value.id) ? { id: value.id as string } : {}),
     ...(optionalString(value.username) ? { username: value.username as string } : {}),
     ...(optionalString(value.display_name) ? { display_name: value.display_name as string } : {}),
-    ...(optionalString(value.name) ? { name: value.name as string } : {})
+    ...(optionalString(value.name) ? { name: value.name as string } : {}),
+    ...(value.tenant_type === 'personal' || value.tenant_type === 'standard'
+      ? { tenant_type: value.tenant_type }
+      : {})
   }
 }
 

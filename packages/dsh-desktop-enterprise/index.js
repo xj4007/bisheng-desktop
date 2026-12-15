@@ -35,7 +35,7 @@ import {
   createPkceTransaction,
   parseAuthorization,
   parseConfig,
-  parseModelsLenient,
+  parseModelsResponseLenient,
   parseThirdPartyPolicy,
   parseToken,
   parseUsageLenient,
@@ -390,6 +390,7 @@ export function apply(ctx, config) {
 
   const fetchSessionData = async (base, accessToken) => {
     let models = []
+    let modelsUnconfigured = false
     let usage = unavailableUsage()
     try {
       const [modelsRes, usageRes] = await Promise.all([
@@ -401,7 +402,9 @@ export function apply(ctx, config) {
         })
       ])
       if (modelsRes.ok) {
-        models = parseModelsLenient(await modelsRes.json())
+        const parsedModels = parseModelsResponseLenient(await modelsRes.json())
+        models = parsedModels.models
+        modelsUnconfigured = parsedModels.modelsUnconfigured
       } else {
         console.warn(`[enterprise] models request failed: ${modelsRes.status}`)
       }
@@ -415,7 +418,7 @@ export function apply(ctx, config) {
     } catch (err) {
       console.warn('[enterprise] failed to fetch models or usage', err)
     }
-    return { models, usage }
+    return { models, modelsUnconfigured, usage }
   }
 
   let disposed = false
@@ -543,11 +546,12 @@ export function apply(ctx, config) {
       try {
         await ensureValidSessionAuth()
         if (!sessionAuth) return account
-        const { models, usage } = await fetchSessionData(sessionAuth.base, sessionAuth.tokens.access_token)
+        const { models, modelsUnconfigured, usage } = await fetchSessionData(sessionAuth.base, sessionAuth.tokens.access_token)
         account = {
           ...account,
           models,
           modelsAvailable: models.length > 0,
+          modelsUnconfigured,
           usage,
           revision: (account.revision || 0) + 1
         }
@@ -971,7 +975,7 @@ export function apply(ctx, config) {
       throw Object.assign(new Error(errorMsg), { status: tokenRes.status })
     }
     const tokens = parseToken(await tokenRes.json(), sessionPending.base)
-    const { models, usage } = await fetchSessionData(sessionPending.base, tokens.access_token)
+    const { models, modelsUnconfigured, usage } = await fetchSessionData(sessionPending.base, tokens.access_token)
     sessionAuth = {
       base: sessionPending.base,
       tokens,
@@ -993,6 +997,7 @@ export function apply(ctx, config) {
       tenant: tokens.tenant,
       models,
       modelsAvailable: models.length > 0,
+      modelsUnconfigured,
       usage,
       desktopVersion: process.env.DSH_DESKTOP_VERSION || '1.0.1',
       ...(account.navigation ? { navigation: account.navigation } : {})

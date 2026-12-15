@@ -119,6 +119,34 @@ try {
     await act(async () => avatar().closest('button').click())
     const identity = dom.window.document.querySelector('.dshAccountMenuIdentity')
     assert.equal(identity.querySelector('small').textContent, '个人版')
+
+    // Personal-plan identity and unconfigured quota surface in the account menu.
+    accountState = {
+      connected: true,
+      connectionKey: 'tenant-a',
+      user: { id: 'u1', username: 'bella', display_name: 'Bella Chen' },
+      tenant: { id: 't1', name: 'Personal', tenant_type: 'personal' },
+      usage: { source: 'live', quota_state: 'available', used: 0, limit: 0, remaining: 0, quota_unconfigured: true }
+    }
+    await mountAvatar('unconfigured')
+    await act(async () => avatar().closest('button').click())
+    assert.equal(dom.window.document.querySelector('.dshAccountMenuIdentity small')?.textContent, 'personalPlan')
+    assert.equal(dom.window.document.querySelector('.dshAccountMenuPlanHint')?.textContent, 'planUnconfigured')
+    assert.equal(dom.window.document.querySelector('.dshAccountMenuCredits')?.textContent, 'planUnconfigured')
+
+    // Standard tenants keep showing the tenant name and remaining credits.
+    accountState = {
+      connected: true,
+      connectionKey: 'tenant-b',
+      user: { id: 'u1', username: 'bella', display_name: 'Bella Chen' },
+      tenant: { id: 't2', name: 'Acme' },
+      usage: { source: 'live', quota_state: 'available', used: 0, limit: 1_000_000, remaining: 1_000_000 }
+    }
+    await mountAvatar('standard')
+    await act(async () => avatar().closest('button').click())
+    assert.equal(dom.window.document.querySelector('.dshAccountMenuIdentity small')?.textContent, 'Acme')
+    assert.equal(dom.window.document.querySelector('.dshAccountMenuPlanHint'), null)
+    assert.equal(dom.window.document.querySelector('.dshAccountMenuCredits')?.textContent, '1.0creditsRemaining')
   } finally { await act(async () => avatarRoot.unmount()) }
   console.log('PASS')
 } finally {
