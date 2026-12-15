@@ -65,6 +65,7 @@ const LOCAL_PATHS = Object.freeze({
   state: '/api/enterprise.state',
   refreshProfile: '/api/enterprise.profile.refresh',
   inspectBase: '/api/enterprise.base.inspect',
+  registration: '/api/enterprise.registration',
   start: '/api/enterprise.login.start',
   manual: '/api/enterprise.login.manual',
   inspectDeepLink: '/api/enterprise.deep-link.inspect',
@@ -926,6 +927,26 @@ export function apply(ctx, config) {
   registerJsonRoute(connection, LOCAL_PATHS.inspectBase, ['POST'], async (request) => {
     const body = await readJson(request)
     return inspectedBase(normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions()))
+  })
+  registerJsonRoute(connection, LOCAL_PATHS.registration, ['POST'], async (request) => {
+    const body = await readJson(request)
+    const base = normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions())
+    try {
+      const response = await fetch(`${base}${API_PATHS.env}`, {
+        method: 'GET',
+        redirect: 'error',
+        cache: 'no-store',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)])
+      })
+      if (!response.ok) return { registrationAvailable: false }
+      const env = await response.json()
+      return { registrationAvailable: env?.enable_registration === true && env?.personal_account_enabled === true }
+    } catch (error) {
+      // The registration link is optional; any failure keeps it hidden.
+      if (!request.signal.aborted) console.warn('[enterprise] registration env check failed', errorMessage(error))
+      return { registrationAvailable: false }
+    }
   })
 
   const completeSessionLoginWithTicket = async (ticket) => {

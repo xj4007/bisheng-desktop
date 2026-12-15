@@ -18,6 +18,7 @@ export function parseAuditContextFields(value) {
 
 export const COMPATIBLE_CONTRACT_VERSIONS = Object.freeze(['0.4.0', CONTRACT_VERSION])
 export const API_PATHS = Object.freeze({
+  env: '/api/v1/env',
   config: '/api/v1/dsh/config',
   authorizations: '/api/v1/dsh/authorizations',
   token: '/api/v1/dsh/token',

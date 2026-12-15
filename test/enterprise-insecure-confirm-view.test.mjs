@@ -97,6 +97,13 @@ async function mountEnterprise(initial, hooks = {}) {
       const base = normalizeEnterpriseServerUrl(value, { allowInsecurePrivateHttp: true })
       return { ok: true, json: async () => ({ base, insecurePrivateHttp: isInsecurePrivateHttpOrigin(base) }) }
     }
+    if (path === '/api/enterprise.registration') {
+      if (hooks.registrationError) throw new Error('Registration check failed')
+      const available = typeof hooks.registrationAvailable === 'function'
+        ? hooks.registrationAvailable(body.base)
+        : hooks.registrationAvailable !== false
+      return { ok: true, json: async () => ({ registrationAvailable: available }) }
+    }
     return { ok: true, json: async () => snapshot() }
   }
   const definitions = new Map()
@@ -268,6 +275,39 @@ it.each(['zh', 'en'])('links to the platform sign-in page for registration in %s
   const link = page.document.querySelector('.dshEnterpriseRegister a')
   expect(link?.getAttribute('href')).toBe('https://bisheng.example.com/team/')
   expect(link?.textContent).toBe(language === 'zh' ? '没有账号？注册' : 'No account? Register')
+})
+
+it('hides the registration link when the platform has personal accounts disabled', async () => {
+  const page = await mountEnterprise({ ...idleAccount(), base: 'https://bisheng.example.com/team/' }, { registrationAvailable: false })
+  expect(page.document.querySelector('.dshEnterpriseRegister')).toBeNull()
+})
+
+it('hides the registration link when the registration check fails', async () => {
+  const page = await mountEnterprise({ ...idleAccount(), base: 'https://bisheng.example.com/team/' }, { registrationError: true })
+  expect(page.document.querySelector('.dshEnterpriseRegister')).toBeNull()
+})
+
+it('rechecks registration availability when the platform address changes', async () => {
+  const page = await mountEnterprise(
+    { ...idleAccount(), base: 'https://first.example.com/' },
+    { registrationAvailable: base => base === 'https://first.example.com/' }
+  )
+  expect(page.document.querySelector('.dshEnterpriseRegister a')?.getAttribute('href')).toBe('https://first.example.com/')
+  const field = page.document.querySelector('input[type=url]')
+  await act(async () => {
+    const propsKey = Object.keys(field).find(key => key.startsWith('__reactProps'))
+    field[propsKey].onChange({ target: { value: 'https://second.example.com/' } })
+  })
+  await act(async () => {})
+  expect(page.document.querySelector('.dshEnterpriseRegister')).toBeNull()
+})
+
+it('checks registration availability after the configured default platform address is prefilled', async () => {
+  const page = await mountEnterprise(
+    { ...idleAccount(), base: '', defaultBase: 'https://platform.example.com/team' },
+    { registrationAvailable: base => base === 'https://platform.example.com/team/' }
+  )
+  expect(page.document.querySelector('.dshEnterpriseRegister a')?.getAttribute('href')).toBe('https://platform.example.com/team/')
 })
 
 it('prefills the configured default platform address without persisting it', async () => {

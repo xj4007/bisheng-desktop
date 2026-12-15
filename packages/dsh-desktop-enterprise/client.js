@@ -1454,6 +1454,19 @@ window.__ModuleLoader__.load({
       const language = readUiLanguage()
       const usageIdentity = JSON.stringify([state?.base ?? null, state?.tenant?.id ?? null, state?.user?.id ?? state?.user?.username ?? null])
       const registerUrl = platformRegisterUrl(base)
+      const [registrationAvailable, setRegistrationAvailable] = useState(false)
+
+      useEffect(() => {
+        setRegistrationAvailable(false)
+        if (connected || !registerUrl) return undefined
+        const controller = new AbortController()
+        api('/api/enterprise.registration', { base: registerUrl }, controller.signal)
+          .then(result => {
+            if (!controller.signal.aborted && result?.registrationAvailable === true) setRegistrationAvailable(true)
+          })
+          .catch(() => { /* Registration is optional; keep the link hidden on failure. */ })
+        return () => controller.abort()
+      }, [registerUrl, connected])
 
       const logoutButton = connected && h(Button, {
         variant: 'ghost', size: 'md',
@@ -1531,7 +1544,7 @@ window.__ModuleLoader__.load({
                     await refreshState()
                   })
                 }, state?.phase === 'authorizing' ? t('loginAgain') : t('login'))),
-              registerUrl
+              registerUrl && registrationAvailable
                 ? h('p', { className: 'dshEnterpriseRegister' },
                   h('a', { href: registerUrl, target: '_blank', rel: 'noopener noreferrer' }, t('register')))
                 : null))
