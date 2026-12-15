@@ -149,6 +149,29 @@ describe('BiSheng compatible client API mock', () => {
     expect(routes.every(route => route.requestBody === 'buffered')).toBe(true)
   })
 
+  it('exposes the configured default platform address through the state route', async () => {
+    const routes = new Map<string, { fetch: (request: Request) => Promise<Response> }>()
+    const ctx = {
+      connection: {
+        fetch: {
+          register(route: { path: string, fetch: (request: Request) => Promise<Response> }) {
+            routes.set(route.path, route)
+            return () => undefined
+          }
+        }
+      },
+      llm: { registerAdapter: () => () => undefined },
+      effect: (callback: () => unknown) => callback(),
+      provide: () => undefined,
+      inject: () => undefined
+    }
+    applyEnterprise(ctx as never, { defaultBase: 'https://platform.example.com/team/' })
+    const stateRoute = routes.get('/api/enterprise.state')
+    expect(stateRoute).toBeTruthy()
+    const response = await stateRoute!.fetch(new Request('http://localhost/api/enterprise.state'))
+    expect(await response.json()).toMatchObject({ defaultBase: 'https://platform.example.com/team' })
+  })
+
   it('accepts supported config versions while preserving the server version', () => {
     expect(parseConfig({
       enabled: true,

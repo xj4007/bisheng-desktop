@@ -373,7 +373,7 @@ function electronFixture() {
           if ([...launcherRepair, ...launcherPhone].some(button => menu.contains(button) || !button.closest(utilitySelector))) {
             throw new Error('Repair and phone must be mounted in the launcher contribution outside the account menu')
           }
-          const signIn = buttons.find(button => /登录企业账号|^Sign in$/.test(button.innerText.trim()))
+          const signIn = buttons.find(button => /^登录$|^Sign in$/.test(button.innerText.trim()))
           if (!signIn) throw new Error('Enterprise Sign in menu item missing')
           signIn.click()
           await waitFor('[data-shortcut-modal="settings"]')

@@ -84,8 +84,8 @@ async function mountMarket({ action, update = false, holdRefresh = false, plugin
 }
 
 it.each([
-  ['zh-CN', '安装企业提供的插件，供当前企业账号使用。'],
-  ['en-US', 'Install plugins provided for your current enterprise account.']
+  ['zh-CN', '安装平台提供的插件，供当前账号使用。'],
+  ['en-US', 'Install plugins provided for your current account.']
 ])('renders the market directly as a tab and loads its catalog in %s', async (language, copy) => {
   const { text, requests } = await mountMarket({ language })
   expect(text()).toContain(copy)
@@ -96,9 +96,9 @@ it.each([
 it('shows current catalog identity and refreshes renamed companies while keeping install actions usable', async () => {
   const { text, click, requests, plugin, rename } = await mountMarket()
   expect(text()).toContain('Current company')
-  expect(text()).toContain('安装企业提供的插件，供当前企业账号使用。')
-  expect(text()).not.toContain('企业市场暂未就绪，可联系管理员完成配置。')
-  expect(text()).not.toContain('企业暂未提供插件，请联系管理员导入。')
+  expect(text()).toContain('安装平台提供的插件，供当前账号使用。')
+  expect(text()).not.toContain('插件市场暂未就绪，可联系管理员完成配置。')
+  expect(text()).not.toContain('暂未提供插件，请联系管理员导入。')
   expect(text()).not.toContain('Old company')
   rename('Renamed company')
   await click('刷新')
@@ -116,25 +116,25 @@ it('shows only the empty notice when the enterprise has no plugins', async () =>
   const { text } = await mountMarket({ plugins: [], installReady: false })
   expect(text()).toContain('Current company')
   expect(text()).toContain('刷新')
-  expect(text()).toContain('企业暂未提供插件，请联系管理员导入。')
-  expect(text()).not.toContain('安装企业提供的插件，供当前企业账号使用。')
-  expect(text()).not.toContain('企业市场暂未就绪，可联系管理员完成配置。')
+  expect(text()).toContain('暂未提供插件，请联系管理员导入。')
+  expect(text()).not.toContain('安装平台提供的插件，供当前账号使用。')
+  expect(text()).not.toContain('插件市场暂未就绪，可联系管理员完成配置。')
 })
 
 it.each([
-  ['protocol_mismatch', '当前客户端需要更新后的企业市场，请联系管理员升级服务端。'],
-  ['seat_revoked', '当前登录已失效，请重新登录。'],
+  ['protocol_mismatch', '当前客户端需要更新后的插件市场，请联系管理员升级服务端。'],
+  ['seat_revoked', '登录已失效，请重新登录。'],
   ['session_expired', '登录会话已过期，请重新登录。']
 ])('shows the specific market failure for %s', async (errorCode, copy) => {
   const { text } = await mountMarket({ catalogFailure: { error: 'raw server text', errorCode } })
   expect(text()).toContain(copy)
-  expect(text()).not.toContain('暂时无法读取企业插件，请重试或联系管理员。')
+  expect(text()).not.toContain('暂时无法读取插件，请重试或联系管理员。')
   expect(text()).not.toContain('raw server text')
 })
 
 it.each([
-  ['zh-CN', '企业市场接口不可用，请检查企业插件是否已加载或联系管理员。'],
-  ['en-US', 'The enterprise market endpoint is unavailable. Check that the enterprise plugin is loaded or contact your administrator.']
+  ['zh-CN', '插件市场接口不可用，请检查插件是否已加载或联系管理员。'],
+  ['en-US', 'The plugin market endpoint is unavailable. Check that the plugin is loaded or contact your administrator.']
 ])('shows actionable guidance for a plain-text 404 in %s', async (language, copy) => {
   const { text } = await mountMarket({ catalogFailure: 'plain-not-found', language })
   expect(text()).toContain(copy)
@@ -142,8 +142,8 @@ it.each([
 })
 
 it.each([
-  ['zh-CN', '企业插件需要桌面授权服务，请在桌面客户端中打开市场或联系管理员。'],
-  ['en-US', 'Enterprise plugins require the desktop authorization service. Open the market in the desktop app or contact your administrator.']
+  ['zh-CN', '插件需要桌面授权服务，请在桌面客户端中打开市场或联系管理员。'],
+  ['en-US', 'Plugins require the desktop authorization service. Open the market in the desktop app or contact your administrator.']
 ])('shows actionable authorization guidance in %s while retaining browsing', async (language, copy) => {
   const { text, card } = await mountMarket({ language, installReady: false, failureCode: 'authorization_unavailable' })
   expect(text()).toContain(copy)
@@ -153,23 +153,23 @@ it.each([
 
 it('shows authorization guidance even for an empty catalog', async () => {
   const { text } = await mountMarket({ plugins: [], installReady: false, failureCode: 'authorization_unavailable' })
-  expect(text()).toContain('企业插件需要桌面授权服务')
-  expect(text()).toContain('企业暂未提供插件')
+  expect(text()).toContain('插件需要桌面授权服务')
+  expect(text()).toContain('暂未提供插件')
 })
 
 it('localizes authorization errors from failed actions', async () => {
   const { card, click, finish } = await mountMarket({ action: 'install' })
   await click('安装')
   await finish({ error: 'raw server text', errorCode: 'authorization_unavailable' })
-  expect(card('JSON 格式化').querySelector('[role="alert"]').textContent).toContain('企业插件需要桌面授权服务')
+  expect(card('JSON 格式化').querySelector('[role="alert"]').textContent).toContain('插件需要桌面授权服务')
   expect(card('URL 编码')).toBeTruthy()
 })
 
 it('keeps the intro and setup notice when plugins exist but the market is not ready', async () => {
   const { text } = await mountMarket({ installReady: false })
-  expect(text()).toContain('安装企业提供的插件，供当前企业账号使用。')
-  expect(text()).toContain('企业市场暂未就绪，可联系管理员完成配置。')
-  expect(text()).not.toContain('企业暂未提供插件，请联系管理员导入。')
+  expect(text()).toContain('安装平台提供的插件，供当前账号使用。')
+  expect(text()).toContain('插件市场暂未就绪，可联系管理员完成配置。')
+  expect(text()).not.toContain('暂未提供插件，请联系管理员导入。')
   expect(text()).toContain('JSON 格式化')
 })
 

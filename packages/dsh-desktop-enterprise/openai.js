@@ -270,12 +270,12 @@ export async function* parseSseEvents(body, signal, limits) {
 
 const LOCAL_CHAT_FAILURES = Object.freeze({
   'Enterprise models are unavailable.': {
-    zh: '企业模型暂不可用。',
-    en: 'Enterprise models are unavailable.'
+    zh: '模型暂不可用。',
+    en: 'Models are unavailable.'
   },
   'Enterprise session changed.': {
-    zh: '企业会话已变更。',
-    en: 'Enterprise session changed.'
+    zh: '会话已变更。',
+    en: 'Session changed.'
   },
   'Enterprise model response timed out.': {
     zh: '模型响应超时，请稍后手动重试。',

@@ -53,7 +53,7 @@ it('clears the previous account immediately when logout refresh fails', async ()
   fetcher.mockImplementation(async () => Response.json({ error: 'signed out' }, { status: 401 }))
   await act(async () => { window.dispatchEvent(new window.Event('dsh-desktop:enterprise-account-changed')); await tick() })
   expect(document.body.textContent).not.toContain('Finance')
-  expect(document.body.textContent).toContain('请先登录企业账号')
+  expect(document.body.textContent).toContain('请先登录')
 })
 
 it('combines three favorite sources and filters without changing another source', async () => {
@@ -113,7 +113,7 @@ it('keeps native installed content without adding a second toolbar or empty mess
   await mount({ kind: 'cloud', installedOnly: true, search: '', defaultContent: React.createElement('div', { 'data-native-installed': true }, 'Native card') })
   expect(document.querySelector('[data-native-installed]').textContent).toBe('Native card')
   expect(document.querySelector('.bishengWorkbenchTools')).toBeNull()
-  expect(document.body.textContent).not.toContain('企业暂未提供工作台')
+  expect(document.body.textContent).not.toContain('暂未提供工作台')
 })
 it('opens and closes preview details without installing the workbench', async () => {
   dom = undefined
@@ -179,7 +179,7 @@ it('keeps authorization checking and cached content without the transient author
   const { calls } = await mount({ accessStatus: 'unknown', search: '' })
   expect(calls.some(([path]) => path.endsWith('/enterprise-access-check'))).toBe(true)
   expect(document.body.textContent).toContain('Finance')
-  expect(document.body.textContent).not.toContain('暂时无法确认企业工作台授权')
+  expect(document.body.textContent).not.toContain('暂时无法确认工作台授权')
 })
 
 it.each(['enterprise', 'cloud', 'all'])('retains %s cards and their nodes while refreshing', async kind => {
@@ -207,10 +207,10 @@ it('retains the empty-state container and changes its title during refresh', asy
   fetcher.mockImplementationOnce(async (...args) => { await pending; return original(...args) })
   await act(async () => { document.querySelector('.bishengWorkbenchRefresh').click(); await tick() })
   expect(document.querySelector('.bishengWorkbenchEmpty')).toBe(empty)
-  expect(empty.textContent).toContain('正在读取企业工作台')
+  expect(empty.textContent).toContain('正在读取工作台')
   await act(async () => { release(); await tick(); await tick() })
   expect(document.querySelector('.bishengWorkbenchEmpty')).toBe(empty)
-  expect(empty.textContent).toContain('企业还没有可展示的工作台')
+  expect(empty.textContent).toContain('平台还没有可展示的工作台')
 })
 
 it('keeps previous cards on a transient refresh failure but clears them on account change', async () => {

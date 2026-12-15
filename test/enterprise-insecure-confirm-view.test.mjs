@@ -224,7 +224,7 @@ it('ignores a same-origin login link while browser sign-in is already in progres
   await deliverLoginLink(LOGIN_LINK)
   expect(requests.some(item => item.path === '/api/enterprise.deep-link.inspect')).toBe(true)
   expect(text()).not.toContain('确认为可信来源')
-  expect(text()).not.toContain('确认企业平台')
+  expect(text()).not.toContain('确认平台')
 })
 
 it('shows a pending spinner without blocking the one-time code', async () => {
@@ -255,12 +255,26 @@ it('shows a pending spinner without blocking the one-time code', async () => {
 
 it.each(['zh', 'en'])('explains the account benefits, platform address and browser handoff in %s', async language => {
   const page = await mountEnterprise(idleAccount(), { language })
-  expect(page.document.querySelector('h2').textContent).toBe(language === 'zh' ? '登录企业账号' : 'Sign in to your enterprise account')
-  expect(page.document.querySelector('.dshEnterpriseLoginIntro').textContent).toContain(language === 'zh' ? '企业为你授权' : 'authorized by your organization')
+  expect(page.document.querySelector('h2').textContent).toBe(language === 'zh' ? '登录' : 'Sign in')
+  expect(page.document.querySelector('.dshEnterpriseLoginIntro').textContent).toContain(language === 'zh' ? '平台为你授权' : 'authorized by the platform')
   const field = page.document.querySelector('input[type=url]')
   const help = page.document.getElementById(field.getAttribute('aria-describedby'))
   expect(help.textContent).toContain(language === 'zh' ? '向管理员获取' : 'ask your administrator')
-  expect(page.text()).toContain(language === 'zh' ? '将在浏览器中打开企业平台登录页' : 'opens the enterprise platform sign-in page in your browser')
+  expect(page.text()).toContain(language === 'zh' ? '将在浏览器中打开平台登录页' : 'opens the platform sign-in page in your browser')
+})
+
+it.each(['zh', 'en'])('links to the platform sign-in page for registration in %s', async language => {
+  const page = await mountEnterprise({ ...idleAccount(), base: 'https://bisheng.example.com/team/' }, { language })
+  const link = page.document.querySelector('.dshEnterpriseRegister a')
+  expect(link?.getAttribute('href')).toBe('https://bisheng.example.com/team/')
+  expect(link?.textContent).toBe(language === 'zh' ? '没有账号？注册' : 'No account? Register')
+})
+
+it('prefills the configured default platform address without persisting it', async () => {
+  const page = await mountEnterprise({ ...idleAccount(), base: '', defaultBase: 'https://platform.example.com/team' })
+  const field = page.document.querySelector('input[type=url]')
+  expect(field.value).toBe('https://platform.example.com/team')
+  expect(page.document.defaultView.localStorage.getItem('dshDesktopEnterprise.lastBase')).toBeNull()
 })
 
 it.each(['zh', 'en'])('guides browser authorization and the manual-code fallback in %s', async language => {
