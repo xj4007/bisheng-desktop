@@ -24,14 +24,14 @@ dom.window.__ModuleLoader__ = { load: value => { definition = value } }
 // The account surface reads display metadata from the host; drive it per case.
 let accountState = { connected: false }
 const requests = []
-runInNewContext(source.replace('exports.apply = apply', 'exports.launcherTest = { AccountLauncher, RemoteSettings }; exports.apply = apply'), {
+runInNewContext(source.replace('exports.apply = apply', 'exports.launcherTest = { AccountLauncher, RemoteSettings, PlanUnconfiguredHint, registerPlanUnconfiguredHint }; exports.apply = apply'), {
   window: dom.window, document: dom.window.document, CustomEvent: dom.window.CustomEvent, AbortController,
   fetch: async (path, init) => {
     requests.push({ path, reason: init?.body ? JSON.parse(init.body).reason : undefined })
     return Response.json(accountState)
   }
 })
-const { AccountLauncher, RemoteSettings } = definition.factory(name => {
+const { AccountLauncher, RemoteSettings, PlanUnconfiguredHint, registerPlanUnconfiguredHint } = definition.factory(name => {
   if (name === 'react') return React
   if (name === '@deepseek-ai/dsh-client-ui-primitives') return primitives
   throw Error('Unexpected enterprise client import: ' + name)
@@ -148,6 +148,39 @@ try {
     assert.equal(dom.window.document.querySelector('.dshAccountMenuPlanHint'), null)
     assert.equal(dom.window.document.querySelector('.dshAccountMenuCredits')?.textContent, '1.0creditsRemaining')
   } finally { await act(async () => avatarRoot.unmount()) }
+
+  // The composer hint is registered on the public dock seats and only shows for connected unconfigured plans.
+  const seats = [], hintRoot = createRoot(dom.window.document.getElementById('root'))
+  const disposeHints = registerPlanUnconfiguredHint({
+    slots: {
+      inject: (name, run) => run(),
+      register: (definition) => { seats.push(definition); return () => {} }
+    }
+  })
+  const mountHint = async key => {
+    await act(async () => hintRoot.render(React.createElement(PlanUnconfiguredHint, { key, t })))
+  }
+  try {
+    assert.deepEqual(seats.map(seat => [seat.name, seat.id, seat.locale]), [
+      ['conversation.hero.dock', 'desktop-plan-unconfigured', 'settings.desktopEnterprise'],
+      ['conversation.composer.dock', 'desktop-plan-unconfigured', 'settings.desktopEnterprise']
+    ])
+    accountState = { connected: true, modelsUnconfigured: true }
+    await mountHint('models')
+    assert.equal(dom.window.document.querySelector('.dshPlanUnconfiguredHint')?.textContent, 'planUnconfigured')
+    accountState = { connected: true, usage: { models_unconfigured: true } }
+    await mountHint('usage')
+    assert.equal(dom.window.document.querySelector('.dshPlanUnconfiguredHint')?.textContent, 'planUnconfigured')
+    accountState = { connected: true, modelsUnconfigured: false }
+    await mountHint('configured')
+    assert.equal(dom.window.document.querySelector('.dshPlanUnconfiguredHint'), null)
+    accountState = { connected: false, modelsUnconfigured: true }
+    await mountHint('signed-out')
+    assert.equal(dom.window.document.querySelector('.dshPlanUnconfiguredHint'), null)
+  } finally {
+    disposeHints?.()
+    await act(async () => hintRoot.unmount())
+  }
   console.log('PASS')
 } finally {
   dom.window.close()

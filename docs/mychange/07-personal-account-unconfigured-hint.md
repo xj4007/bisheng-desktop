@@ -24,6 +24,7 @@
   - 「账号与用量」：`usageText()` 在 `quota_unconfigured` 为真时显示「套餐尚未配置，请联系管理员」；模型列表为空且 `modelsUnconfigured` 为真时显示同一提示，否则仍显示原有 `noModels` 文案。
   - 左下角账号菜单：`identityText` 在个人租户显示「个人版」，其它租户仍显示租户名；额度未配置时不显示「剩余积分 0」，改为显示未配置提示。
   - 新增 `dshAccountMenuCredits .dshAccountMenuPlanHint` 样式（仅使用现有语义 token）。
+  - 对话 composer：通过公开 slot `conversation.hero.dock` / `conversation.composer.dock` 注册 `PlanUnconfiguredHint`，仅在已连接且 `modelsUnconfigured` / `usage.models_unconfigured` 为真时显示同一条 `planUnconfigured` 提示；不拦截输入，样式只使用 `--dsw-alias-*` 语义 token。
 
 ## 为什么
 
@@ -46,6 +47,6 @@ git diff --check
 
 ## 已知限制
 
-- 只覆盖桌面端插件自己的账号菜单与「账号与用量」模型/积分区域；对话输入区的上游模型选择器不在本插件的 DOM 内，未改动，其空态仍沿用上游行为。
+- 对话输入区通过公开 dock slot 挂一条未配置提示，不替代上游模型选择器自身；无上游模型选择器时仍沿用其空态。
 - 未在真实桌面应用里对个人租户做端到端手工验收；验证以契约、smoke 和视图测试为准。
 - 未改动的 `noModels` 通用文案仍会在非个人账号场景出现。

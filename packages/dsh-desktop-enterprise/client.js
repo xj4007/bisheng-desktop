@@ -278,6 +278,13 @@ window.__ModuleLoader__.load({
         .dshEnterpriseRegister { margin: 12px 0 0; font-size: 13px; line-height: 1.6; }
         .dshEnterpriseRegister a { color: var(--dsw-alias-link); text-decoration: none; }
         .dshEnterpriseRegister a:hover { text-decoration: underline; }
+        .dshPlanUnconfiguredHint {
+          margin: 6px 0 0;
+          color: var(--dsw-alias-label-secondary);
+          font-size: 12px;
+          line-height: 1.5;
+          text-align: center;
+        }
         .dshEnterprisePendingCopy { flex: 1; }
         .dshEnterpriseManagedModels { margin: 16px 0; }
         .dshEnterprise h3 {
@@ -2137,6 +2144,14 @@ window.__ModuleLoader__.load({
       return { account, error, busy, refresh, logout, imageFailed, imageAttempt }
     }
 
+    function PlanUnconfiguredHint({ t }) {
+      const identity = useAccountIdentity()
+      const account = identity.account
+      if (account?.connected !== true) return null
+      if (account.modelsUnconfigured !== true && account.usage?.models_unconfigured !== true) return null
+      return h('p', { className: 'dshPlanUnconfiguredHint', role: 'status' }, t('planUnconfigured'))
+    }
+
     function ApprovalsDialog({ open, onClose, t }) {
       useEffect(() => {
         window.dispatchEvent(new CustomEvent('dsh-desktop:approvals-visibility', { detail: { open } }))
@@ -2606,6 +2621,18 @@ window.__ModuleLoader__.load({
       }, 'enterprise: claimed inbox echo')
     }
 
+    function registerPlanUnconfiguredHint(ctx) {
+      const stops = ['conversation.hero.dock', 'conversation.composer.dock'].map(name =>
+        ctx.slots.inject(name, () => ctx.slots.register({
+          name,
+          id: 'desktop-plan-unconfigured',
+          order: 15,
+          locale: NS
+        }, PlanUnconfiguredHint))
+      )
+      return () => { for (const stop of stops) if (typeof stop === 'function') stop() }
+    }
+
     function apply(ctx) {
       if (typeof ctx.provide === 'function') {
         ctx.provide('enterpriseLauncher', { accountSectionId: ENTERPRISE_SECTION_ID })
@@ -2627,6 +2654,7 @@ window.__ModuleLoader__.load({
       ctx.effect(() => bindContentSafetyLocale(ctx.locale), 'enterprise: current content safety locale')
       const t = ctx.locale.bind(NS)
       accountTranslate = t
+      ctx.effect(() => registerPlanUnconfiguredHint(ctx), 'enterprise: unconfigured plan hint')
       ctx.effect(() => ctx.locale.register('settings.enterpriseMarket', { zh: marketZh, en: marketEn }), 'enterprise-market: translations')
       marketTranslate = ctx.locale.bind('settings.enterpriseMarket')
       const pricingHints = createPricingHintStore()
