@@ -134,15 +134,16 @@ describe('DSH Desktop enterprise package', () => {
     expect(stripExperimentalProxyWarning(checked.stderr)).toBe('')
   })
 
-  it('keeps the last BiSheng platform URL after enterprise sign-out', async () => {
+  it('shows the deployment-configured platform URL as read-only', async () => {
     const client = await readFile(
       path.join(projectRoot, 'packages', 'dsh-desktop-enterprise', 'client.js'),
       'utf8'
     )
 
-    expect(client).toContain('dshDesktopEnterprise.lastBase')
-    expect(client).toContain('localStorage.setItem(LAST_BASE_KEY')
-    expect(client).not.toContain("setBase('')")
+    expect(client).not.toContain('dshDesktopEnterprise.lastBase')
+    expect(client).not.toContain('readLastBase')
+    expect(client).toContain('readOnly: true')
+    expect(client).toContain('defaultBase')
   })
 
   it('opens the enterprise settings section when an enterprise login link arrives', async () => {
