@@ -93,32 +93,33 @@ window.__ModuleLoader__.load({
     const zh = {
       ratioBase: '基准',
       ratioFree: '免费',
-      ratioHint: '积分倍率：按输入与输出 3:1 估算，相对企业设置的基准模型；实际按每次用量扣积分。',
-      seat_not_assigned: '当前服务版本不支持直接登录，请联系管理员升级平台。',
-      seat_revoked: '当前登录已失效，请重新登录。',
-      seat_limit_reached: '当前平台仍启用了旧版接入限制，请联系管理员升级。',
+      ratioHint: '积分倍率：按输入与输出 3:1 估算，相对平台设置的基准模型；实际按每次用量扣积分。',
+      seat_not_assigned: '登录已失效，请重新登录。',
+      seat_revoked: '登录已失效，请重新登录。',
+      seat_limit_reached: '登录已失效，请重新登录。',
 
       nav: '账号与用量',
       title: '账号与用量',
-      managedModels: '企业提供的模型',
+      managedModels: '平台提供的模型',
       accountLabel: '当前账号',
-      platform: '企业平台地址',
-      signInTitle: '登录企业账号',
-      signInIntro: '登录后可使用聊天，以及企业为你授权的模型、工具和技能。',
-      platformHelp: '填写你平时访问企业平台的地址，也可以向管理员获取。',
-      browserHelp: '下一步将在浏览器中打开企业平台登录页。',
+      platform: '平台地址',
+      signInTitle: '登录',
+      signInIntro: '登录后可使用聊天，以及平台为你授权的模型、工具和技能。',
+      platformHelp: '填写你平时访问平台的地址，也可以向管理员获取。',
+      browserHelp: '下一步将在浏览器中打开平台登录页。',
+      register: '没有账号？注册',
       authorizationHelp: '请在浏览器中完成登录并授权，再回到客户端继续。',
       manualHelp: '已经在浏览器中完成授权？也可以粘贴页面提供的一次性登录码。',
       login: '在浏览器中登录',
       loginAgain: '重新登录',
       loggingIn: '等待浏览器授权…',
-      learnMore: '了解企业版',
-      openWorkspace: '进入企业工作台',
+      learnMore: '了解更多',
+      openWorkspace: '进入工作台',
       unlimitedUsage: '不限额度',
       usedCredits: '已消耗积分',
       totalCredits: '总分配额度',
       vision: '视觉',
-      visionHint: '企业已开启图片输入',
+      visionHint: '已开启图片输入',
       usageLabel: '剩余积分',
       creditsHelp: 'Chat 和 Work 共用积分，每月重置。',
       ticket: '一次性登录码',
@@ -130,9 +131,9 @@ window.__ModuleLoader__.load({
       noModels: '暂无可用模型，请联系管理员授权。',
       usageUnavailable: '用量暂不可用',
       limitZero: '剩余 0 分',
-      secureUnavailable: '系统安全存储不可用，企业登录已停用。',
-      confirmTitle: '确认企业平台',
-      confirmLead: '确认后将切换到以下企业平台，并在浏览器中登录。',
+      secureUnavailable: '系统安全存储不可用，登录已停用。',
+      confirmTitle: '确认平台',
+      confirmLead: '确认后将切换到以下平台，并在浏览器中登录。',
       insecureTitle: '确保服务地址可信',
       insecureLead: '登录信息会明文传输，确保以下服务地址由可信来源提供。',
       confirm: '确认并登录',
@@ -157,42 +158,43 @@ window.__ModuleLoader__.load({
       internal_error: '平台服务异常，请稍后重试或联系管理员。',
       access_denied: '你已取消本次登录授权。',
       authorization_failed: '本次登录授权失败，请重新发起登录。',
-      network_error: '无法连接企业平台，请检查地址和网络。',
+      network_error: '无法连接平台，请检查地址和网络。',
       invalid_response: '平台响应异常，请检查服务地址或联系管理员。',
       contract_incompatible: '客户端与平台版本不兼容，请联系管理员更新。',
       model_not_allowed: '当前模型未获授权或已不可用，请刷新模型列表或联系管理员。',
-      vault_decrypt_failed: '企业登录凭证无法解密。'
+      vault_decrypt_failed: '登录凭证无法解密。'
     }
 
     const en = {
       ratioBase: 'Base',
       ratioFree: 'Free',
-      ratioHint: 'Credit ratio, estimated at 3:1 input to output against the base model set by your organization. Each call is charged by its actual usage.',
-      seat_not_assigned: 'This server uses a legacy sign-in policy. Ask your administrator to upgrade the platform.',
+      ratioHint: 'Credit ratio, estimated at 3:1 input to output against the platform base model. Each call is charged by its actual usage.',
+      seat_not_assigned: 'Your sign-in is no longer valid. Sign in again.',
       seat_revoked: 'Your sign-in is no longer valid. Sign in again.',
-      seat_limit_reached: 'This server still enforces a legacy access limit. Ask your administrator to upgrade.',
+      seat_limit_reached: 'Your sign-in is no longer valid. Sign in again.',
 
       nav: 'Account and usage',
       title: 'Account and usage',
-      managedModels: 'Models provided by your enterprise',
+      managedModels: 'Models provided by the platform',
       accountLabel: 'Current account',
-      platform: 'Enterprise platform URL',
-      signInTitle: 'Sign in to your enterprise account',
-      signInIntro: 'Sign in to use Chat and the models, tools, and skills authorized by your organization.',
-      platformHelp: 'Enter the URL you normally use for your enterprise platform, or ask your administrator for it.',
-      browserHelp: 'The next step opens the enterprise platform sign-in page in your browser.',
+      platform: 'Platform URL',
+      signInTitle: 'Sign in',
+      signInIntro: 'Sign in to use Chat and the models, tools, and skills authorized by the platform.',
+      platformHelp: 'Enter the URL you normally use for the platform, or ask your administrator for it.',
+      browserHelp: 'The next step opens the platform sign-in page in your browser.',
+      register: 'No account? Register',
       authorizationHelp: 'Complete sign-in and authorization in your browser, then return to the app to continue.',
       manualHelp: 'Already authorized in your browser? You can also paste the one-time code provided on that page.',
       login: 'Sign in in browser',
       loginAgain: 'Sign in again',
       loggingIn: 'Waiting for browser authorization…',
-      learnMore: 'Learn about Enterprise',
-      openWorkspace: 'Open Enterprise Workspace',
+      learnMore: 'Learn more',
+      openWorkspace: 'Open Workspace',
       unlimitedUsage: 'Unlimited',
       usedCredits: 'Used Credits',
       totalCredits: 'Total Allocation',
       vision: 'Vision',
-      visionHint: 'Image input enabled by your enterprise',
+      visionHint: 'Image input enabled',
       usageLabel: 'Credits remaining',
       creditsHelp: 'Chat and Work share credits, reset monthly.',
       ticket: 'One-time code',
@@ -204,9 +206,9 @@ window.__ModuleLoader__.load({
       noModels: 'No models are available. Ask your administrator to authorize one.',
       usageUnavailable: 'Usage unavailable',
       limitZero: 'Limit is 0; model calls are disabled',
-      secureUnavailable: 'Operating-system secure storage is unavailable. Enterprise sign-in is disabled.',
-      confirmTitle: 'Confirm enterprise platform',
-      confirmLead: 'Continue to switch to this enterprise platform and sign in through your browser.',
+      secureUnavailable: 'Operating-system secure storage is unavailable. Sign-in is disabled.',
+      confirmTitle: 'Confirm platform',
+      confirmLead: 'Continue to switch to this platform and sign in through your browser.',
       insecureTitle: 'Make sure the service URL is trusted',
       insecureLead: 'Sign-in details will be sent in cleartext. Make sure the following service URL comes from a trusted source.',
       confirm: 'Confirm and sign in',
@@ -231,11 +233,11 @@ window.__ModuleLoader__.load({
       internal_error: 'The platform service failed. Try again later or contact an administrator.',
       access_denied: 'You cancelled this sign-in.',
       authorization_failed: 'This sign-in authorization failed. Start sign-in again.',
-      network_error: 'Could not reach the enterprise platform. Check the service address and your network.',
+      network_error: 'Could not reach the platform. Check the service address and your network.',
       invalid_response: 'The platform returned an unexpected response. Check the service address or contact your administrator.',
       contract_incompatible: 'This client is incompatible with the platform. Ask your administrator to update it.',
       model_not_allowed: 'This model is not authorized or is unavailable. Refresh the model list or contact your administrator.',
-      vault_decrypt_failed: 'Enterprise credential vault could not be decrypted.'
+      vault_decrypt_failed: 'Sign-in credential vault could not be decrypted.'
     }
 
     function installStyles() {
@@ -269,6 +271,9 @@ window.__ModuleLoader__.load({
         }
         .dshEnterpriseLoginIntro { margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
         .dshEnterpriseLoginHelp { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--dsw-alias-label-secondary); }
+        .dshEnterpriseRegister { margin: 12px 0 0; font-size: 13px; line-height: 1.6; }
+        .dshEnterpriseRegister a { color: var(--dsw-alias-link); text-decoration: none; }
+        .dshEnterpriseRegister a:hover { text-decoration: underline; }
         .dshEnterprisePendingCopy { flex: 1; }
         .dshEnterpriseManagedModels { margin: 16px 0; }
         .dshEnterprise h3 {
@@ -607,28 +612,28 @@ window.__ModuleLoader__.load({
     const ACCOUNT_CHANGED_EVENT = 'dsh-desktop:enterprise-account-changed'
 
     const marketZh = {
-      tab: '企业市场', summary: '浏览和管理企业提供的插件。', intro: '安装企业提供的插件，供当前企业账号使用。', refresh: '刷新',
-      loading: '正在读取企业插件…', empty: '企业暂未提供插件，请联系管理员导入。',
-      failed: '暂时无法读取企业插件，请重试或联系管理员。',
-      protocolMismatch: '当前客户端需要更新后的企业市场，请联系管理员升级服务端。',
-      authorizationUnavailable: '企业插件需要桌面授权服务，请在桌面客户端中打开市场或联系管理员。',
-      endpointUnavailable: '企业市场接口不可用，请检查企业插件是否已加载或联系管理员。',
+      tab: '插件市场', summary: '浏览和管理平台提供的插件。', intro: '安装平台提供的插件，供当前账号使用。', refresh: '刷新',
+      loading: '正在读取插件…', empty: '暂未提供插件，请联系管理员导入。',
+      failed: '暂时无法读取插件，请重试或联系管理员。',
+      protocolMismatch: '当前客户端需要更新后的插件市场，请联系管理员升级服务端。',
+      authorizationUnavailable: '插件需要桌面授权服务，请在桌面客户端中打开市场或联系管理员。',
+      endpointUnavailable: '插件市场接口不可用，请检查插件是否已加载或联系管理员。',
       install: '安装', update: '更新',
       installed: '已安装', uninstall: '卸载', enable: '启用', disable: '停用', disabled: '已停用',
       version: '版本', incompatible: '当前系统或版本暂不支持',
-      installing: '安装中…', updating: '更新中…', enabling: '启用中…', disabling: '停用中…', uninstalling: '卸载中…', unsupported: '暂不支持', setup: '企业市场暂未就绪，可联系管理员完成配置。'
+      installing: '安装中…', updating: '更新中…', enabling: '启用中…', disabling: '停用中…', uninstalling: '卸载中…', unsupported: '暂不支持', setup: '插件市场暂未就绪，可联系管理员完成配置。'
     }
     const marketEn = {
-      tab: 'Enterprise Market', summary: 'Browse and manage plugins provided by your enterprise.', intro: 'Install plugins provided for your current enterprise account.', refresh: 'Refresh',
-      loading: 'Loading enterprise plugins…', empty: 'Your enterprise has no plugins yet. Contact your administrator.',
-      failed: 'Enterprise plugins are unavailable. Try again or contact your administrator.',
-      protocolMismatch: 'This Desktop requires a newer enterprise market. Ask an administrator to upgrade the server.',
-      authorizationUnavailable: 'Enterprise plugins require the desktop authorization service. Open the market in the desktop app or contact your administrator.',
-      endpointUnavailable: 'The enterprise market endpoint is unavailable. Check that the enterprise plugin is loaded or contact your administrator.',
+      tab: 'Plugin market', summary: 'Browse and manage plugins provided by the platform.', intro: 'Install plugins provided for your current account.', refresh: 'Refresh',
+      loading: 'Loading plugins…', empty: 'No plugins are available yet. Contact your administrator.',
+      failed: 'Plugins are unavailable. Try again or contact your administrator.',
+      protocolMismatch: 'This Desktop requires a newer plugin market. Ask an administrator to upgrade the server.',
+      authorizationUnavailable: 'Plugins require the desktop authorization service. Open the market in the desktop app or contact your administrator.',
+      endpointUnavailable: 'The plugin market endpoint is unavailable. Check that the plugin is loaded or contact your administrator.',
       install: 'Install', update: 'Update',
       installed: 'Installed', uninstall: 'Uninstall', enable: 'Enable', disable: 'Disable', disabled: 'Disabled',
       version: 'Version', incompatible: 'Unsupported system or Desktop version',
-      installing: 'Installing…', updating: 'Updating…', enabling: 'Enabling…', disabling: 'Disabling…', uninstalling: 'Uninstalling…', unsupported: 'Unavailable', setup: 'The enterprise market is not ready. Contact your administrator.'
+      installing: 'Installing…', updating: 'Updating…', enabling: 'Enabling…', disabling: 'Disabling…', uninstalling: 'Uninstalling…', unsupported: 'Unavailable', setup: 'The plugin market is not ready. Contact your administrator.'
     }
 
     let marketTranslate
@@ -1101,6 +1106,18 @@ window.__ModuleLoader__.load({
       } catch {}
     }
 
+    function platformRegisterUrl(base) {
+      const value = typeof base === 'string' ? base.trim() : ''
+      if (!value) return ''
+      try {
+        const url = new window.URL(value)
+        if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.search || url.hash || url.username || url.password) return ''
+        return `${url.href.replace(/\/+$/u, '')}/`
+      } catch {
+        return ''
+      }
+    }
+
     const LEGACY_ACCOUNT_PHRASES = {
       'session revoked': 'session_revoked',
       'dsh session revoked': 'session_revoked',
@@ -1263,6 +1280,7 @@ window.__ModuleLoader__.load({
       const [errorCode, setErrorCode] = useState('')
       const [confirmation, setConfirmation] = useState(null)
       const stateRef = useRef(null)
+      const defaultApplied = useRef(false)
       const lifetime = useRef({ alive: true, revision: 0, failure: null })
       const [imageAttempt, setImageAttempt] = useState(0)
       const clearFailure = () => {
@@ -1306,6 +1324,10 @@ window.__ModuleLoader__.load({
             if (retry) { current.failure = null; setImageAttempt(value => value + 1) }
             if (reason) window.dispatchEvent(new CustomEvent(ACCOUNT_CHANGED_EVENT, { detail: { source: current, retryImage: retry } }))
             if (next.base) { setBase(next.base); rememberBase(next.base) }
+            else if (!defaultApplied.current && !readLastBase() && typeof next.defaultBase === 'string' && next.defaultBase.trim()) {
+              defaultApplied.current = true
+              setBase(current => current || next.defaultBase.trim())
+            }
             return next
           } catch (cause) {
             if (!current.alive || request.signal.aborted || revision !== current.revision) return
@@ -1431,6 +1453,20 @@ window.__ModuleLoader__.load({
       const userLabel = state?.user?.display_name || state?.user?.username || state?.user?.id || '—'
       const language = readUiLanguage()
       const usageIdentity = JSON.stringify([state?.base ?? null, state?.tenant?.id ?? null, state?.user?.id ?? state?.user?.username ?? null])
+      const registerUrl = platformRegisterUrl(base)
+      const [registrationAvailable, setRegistrationAvailable] = useState(false)
+
+      useEffect(() => {
+        setRegistrationAvailable(false)
+        if (connected || !registerUrl) return undefined
+        const controller = new AbortController()
+        api('/api/enterprise.registration', { base: registerUrl }, controller.signal)
+          .then(result => {
+            if (!controller.signal.aborted && result?.registrationAvailable === true) setRegistrationAvailable(true)
+          })
+          .catch(() => { /* Registration is optional; keep the link hidden on failure. */ })
+        return () => controller.abort()
+      }, [registerUrl, connected])
 
       const logoutButton = connected && h(Button, {
         variant: 'ghost', size: 'md',
@@ -1507,7 +1543,11 @@ window.__ModuleLoader__.load({
                     openAuthorization(result)
                     await refreshState()
                   })
-                }, state?.phase === 'authorizing' ? t('loginAgain') : t('login')))))
+                }, state?.phase === 'authorizing' ? t('loginAgain') : t('login'))),
+              registerUrl && registrationAvailable
+                ? h('p', { className: 'dshEnterpriseRegister' },
+                  h('a', { href: registerUrl, target: '_blank', rel: 'noopener noreferrer' }, t('register')))
+                : null))
 
       const manualFallback = !connected && manualFallbackReady
         ? h('div', { className: 'dshEnterpriseManual' },
@@ -1651,18 +1691,18 @@ window.__ModuleLoader__.load({
     const DESKTOP_SETTINGS_NS = 'desktop.settings'
     const DESKTOP_SETTINGS_COPY = {
       zh: {
-        accountMenu: '账号菜单', enterpriseAccount: '企业账号', signedOut: '未登录', deviceOnly: '本机模式', signInHint: '登录后可使用企业功能', identityLoading: '正在读取账号…', identityError: '暂时无法读取账号', settings: '设置', accountSettings: '账号设置', approvals: '消息', approvalsPending: '待处理审批', login: '登录企业账号', logout: '退出登录', logoutBody: '退出后需要重新登录企业账号。本机设置、已安装插件和本地数据保留。', logoutFailed: '退出登录未完成，请重试。', cancel: '取消', again: '重试', close: '关闭', loggingOut: '正在退出登录…',
+        accountMenu: '账号菜单', enterpriseAccount: '账号', signedOut: '未登录', deviceOnly: '本机模式', signInHint: '登录后同步模型与用量', identityLoading: '正在读取账号…', identityError: '暂时无法读取账号', settings: '设置', accountSettings: '账号设置', approvals: '消息', approvalsPending: '待处理审批', login: '登录', logout: '退出登录', logoutBody: '退出后需要重新登录。本机设置、已安装插件和本地数据保留。', logoutFailed: '退出登录未完成，请重试。', cancel: '取消', again: '重试', close: '关闭', loggingOut: '正在退出登录…',
         creditsRemaining: '剩余积分', creditsUnavailable: '积分暂不可用',
         activity: '用量活动', period: '统计范围：{start} — {end}', less: '少', more: '多', totalTokens: '累计 Token', totalMessages: '累计消息',
         tokenWan: '{value}万', tokenYi: '{value}亿', numberLocale: 'zh-CN', modelUsage: '模型用量', tokens: 'Token 用量', messages: '消息数', storage: '个人存储空间', unlimited: '不限', storageValue: '已使用 {used} / {limit}', breakdown: '输入 {input} Token · 输出 {output} Token', missingUsage: '{count} 条记录缺少 Token 用量', usageError: '用量统计加载失败，请重试。', storageError: '存储空间加载失败，请重试。', noUsage: '暂无用量记录', unavailable: '—',
-        openContent: '进入设置内容', usage: '用量与存储', about: '关于与帮助', tasks: '我的审批', requests: '我的申请', notifications: '通知', ai: 'AI 助手接入', loading: '正在加载企业设置…', error: '暂时无法加载企业设置，请检查连接后重试。', restart: '请完全退出并重新启动客户端，以启用统一设置。', unsupported: '平台暂不支持统一设置，请联系管理员更新平台。', retry: '重新连接', signIn: '登录企业账号后可查看', openAccount: '前往账号设置', desktopVersion: `${productName} 版本`, harnessVersion: 'Harness 版本', infoError: '无法读取版本信息', update: '检查更新', logs: '查看日志', recovery: '安全模式与插件恢复', localHint: '本机设置仍可正常使用。', actionError: '操作未完成，请重试。',
+        openContent: '进入设置内容', usage: '用量与存储', about: '关于与帮助', tasks: '我的审批', requests: '我的申请', notifications: '通知', ai: 'AI 助手接入', loading: '正在加载账号设置…', error: '暂时无法加载账号设置，请检查连接后重试。', restart: '请完全退出并重新启动客户端，以启用统一设置。', unsupported: '平台暂不支持统一设置，请联系管理员更新平台。', retry: '重新连接', signIn: '登录后可查看', openAccount: '前往账号设置', desktopVersion: `${productName} 版本`, harnessVersion: 'Harness 版本', infoError: '无法读取版本信息', update: '检查更新', logs: '查看日志', recovery: '安全模式与插件恢复', localHint: '本机设置仍可正常使用。', actionError: '操作未完成，请重试。',
       },
       en: {
-        accountMenu: 'Account menu', enterpriseAccount: 'Enterprise account', signedOut: 'Not signed in', deviceOnly: 'Device only', signInHint: 'Sign in to use enterprise features', identityLoading: 'Loading account…', identityError: 'Account unavailable', settings: 'Settings', accountSettings: 'Account settings', approvals: 'Messages', approvalsPending: 'Pending approvals', login: 'Sign in', logout: 'Log out', logoutBody: 'You will need to sign in again. Device settings, installed plugins and local data are kept.', logoutFailed: 'Logout did not complete. Try again.', cancel: 'Cancel', again: 'Retry', close: 'Close', loggingOut: 'Logging out…',
+        accountMenu: 'Account menu', enterpriseAccount: 'Account', signedOut: 'Not signed in', deviceOnly: 'Device only', signInHint: 'Sign in to sync models and usage', identityLoading: 'Loading account…', identityError: 'Account unavailable', settings: 'Settings', accountSettings: 'Account settings', approvals: 'Messages', approvalsPending: 'Pending approvals', login: 'Sign in', logout: 'Log out', logoutBody: 'You will need to sign in again. Device settings, installed plugins and local data are kept.', logoutFailed: 'Logout did not complete. Try again.', cancel: 'Cancel', again: 'Retry', close: 'Close', loggingOut: 'Logging out…',
         creditsRemaining: 'Credits remaining', creditsUnavailable: 'Credits unavailable',
         activity: 'Usage activity', period: 'Reporting period: {start} — {end}', less: 'Less', more: 'More', totalTokens: 'Total tokens', totalMessages: 'Total messages',
         tokenWan: '{value} ten thousand', tokenYi: '{value} hundred million', numberLocale: 'en-US', modelUsage: 'Model usage', tokens: 'Token usage', messages: 'Messages', storage: 'Personal storage', unlimited: 'Unlimited', storageValue: 'Used {used} / {limit}', breakdown: 'Input {input} tokens · Output {output} tokens', missingUsage: '{count} records are missing token usage', usageError: 'Usage statistics failed to load. Please retry.', storageError: 'Storage failed to load. Please retry.', noUsage: 'No usage recorded', unavailable: '—',
-        openContent: 'Enter settings content', usage: 'Usage and storage', about: 'About and help', tasks: 'My approvals', requests: 'My requests', notifications: 'Notifications', ai: 'AI assistant access', loading: 'Loading enterprise settings…', error: 'Enterprise settings could not load. Check the connection and try again.', restart: 'Quit and restart the desktop app to enable unified settings.', unsupported: 'This platform does not support unified settings yet. Ask your administrator to update it.', retry: 'Reconnect', signIn: 'Sign in to view enterprise settings', openAccount: 'Open account settings', desktopVersion: `${productName} version`, harnessVersion: 'Harness version', infoError: 'Could not read version information', update: 'Check for updates', logs: 'Show logs', recovery: 'Safe Mode and plugin recovery', localHint: 'Device settings remain available.', actionError: 'The action did not complete. Try again.',
+        openContent: 'Enter settings content', usage: 'Usage and storage', about: 'About and help', tasks: 'My approvals', requests: 'My requests', notifications: 'Notifications', ai: 'AI assistant access', loading: 'Loading account settings…', error: 'Account settings could not load. Check the connection and try again.', restart: 'Quit and restart the desktop app to enable unified settings.', unsupported: 'This platform does not support unified settings yet. Ask your administrator to update it.', retry: 'Reconnect', signIn: 'Sign in to view account settings', openAccount: 'Open account settings', desktopVersion: `${productName} version`, harnessVersion: 'Harness version', infoError: 'Could not read version information', update: 'Check for updates', logs: 'Show logs', recovery: 'Safe Mode and plugin recovery', localHint: 'Device settings remain available.', actionError: 'The action did not complete. Try again.',
       }
     }
 
@@ -2193,6 +2233,7 @@ window.__ModuleLoader__.load({
       const name = [identity.account?.user?.display_name, identity.account?.user?.username, identity.account?.user?.id].find(value => typeof value === 'string' && value.trim())
       const label = name || t(identity.account ? 'signedOut' : identity.error ? 'identityError' : 'identityLoading')
       const connected = identity.account?.connected === true
+      const accountIdentity = connected && typeof identity.account?.tenant?.name === 'string' ? identity.account.tenant.name.trim() : ''
       const quota = identity.account?.usage
       const credits = !identity.error && quota && quota.source !== 'unavailable' && quota.quota_state !== 'unavailable'
         && Number.isFinite(quota.limit) && Number.isFinite(quota.used)
@@ -2231,7 +2272,7 @@ window.__ModuleLoader__.load({
           } },
             h('span', { className: 'dshAccountAvatarWrap' }, h(AccountAvatar, avatarProps), badge),
             wide && h('span', { className: 'dshAccountTriggerCopy' }, h('span', null, label)), wide && h(IconChevronDownOutlineRegular)) },
-          h('div', { className: 'dshAccountMenuIdentity' }, h(AccountAvatar, avatarProps), h('div', null, h('strong', null, label), h('small', null, t(connected ? 'enterpriseAccount' : 'signInHint'))),
+          h('div', { className: 'dshAccountMenuIdentity' }, h(AccountAvatar, avatarProps), h('div', null, h('strong', null, label), h('small', null, connected ? accountIdentity || t('enterpriseAccount') : t('signInHint'))),
             connected && h('div', { className: 'dshAccountMenuCredits', role: 'status' }, h('strong', null, credits ?? '—'), h('small', null, t(credits === null ? 'creditsUnavailable' : 'creditsRemaining')))),
           h(MenuItemButton, { icon: h(IconSettingsOutlineRegular), shortcut: settingsShortcut, disabled: busy, onSelect: () => { setMenuOpen(false); openSettings() } }, t('settings')),
           connected && h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'account' }), disabled: busy, onSelect: openAccountSettings }, t('accountSettings')),

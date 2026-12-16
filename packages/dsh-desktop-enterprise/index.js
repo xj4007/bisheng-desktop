@@ -65,6 +65,7 @@ const LOCAL_PATHS = Object.freeze({
   state: '/api/enterprise.state',
   refreshProfile: '/api/enterprise.profile.refresh',
   inspectBase: '/api/enterprise.base.inspect',
+  registration: '/api/enterprise.registration',
   start: '/api/enterprise.login.start',
   manual: '/api/enterprise.login.manual',
   inspectDeepLink: '/api/enterprise.deep-link.inspect',
@@ -103,6 +104,18 @@ function inspectUrlOptions() {
   return {
     allowInsecureLoopback: allowInsecureLoopback(),
     allowInsecurePrivateHttp: true
+  }
+}
+
+function defaultBaseConfig(config) {
+  const configured = typeof config?.defaultBase === 'string' ? config.defaultBase.trim() : ''
+  const raw = configured || (process.env.DSH_DESKTOP_ENTERPRISE_DEFAULT_BASE ?? '').trim()
+  if (!raw) return undefined
+  try {
+    return normalizeEnterpriseServerUrl(raw, inspectUrlOptions())
+  } catch (error) {
+    console.warn('[enterprise] default base is invalid', errorMessage(error))
+    return undefined
   }
 }
 
@@ -333,6 +346,7 @@ function loadSessionFromDisk() {
 export function apply(ctx, config) {
   if (typeof ctx.inject === 'function') ctx.inject(['loader'], applyEnterpriseSearchPolicy)
   const broker = brokerConfig(ctx, config)
+  const defaultBase = defaultBaseConfig(config)
   const brokerJson = (path, body, signal) => requestBrokerJson(broker, path, body, signal)
   const connection = Reflect.get(ctx, 'connection')
   let market
@@ -585,7 +599,7 @@ export function apply(ctx, config) {
       await refreshFallbackPolicy(state.connectionKey)
     }
     ingestEnterpriseState(state)
-    return { ...state, ...thirdPartyFlags() }
+    return { ...state, ...thirdPartyFlags(), ...(defaultBase ? { defaultBase } : {}) }
   }
   const marketRequest = async (path, body, binary = false, screenshot = null) => {
     if (!broker) {
@@ -913,6 +927,26 @@ export function apply(ctx, config) {
   registerJsonRoute(connection, LOCAL_PATHS.inspectBase, ['POST'], async (request) => {
     const body = await readJson(request)
     return inspectedBase(normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions()))
+  })
+  registerJsonRoute(connection, LOCAL_PATHS.registration, ['POST'], async (request) => {
+    const body = await readJson(request)
+    const base = normalizeEnterpriseServerUrl(String(body?.base ?? ''), inspectUrlOptions())
+    try {
+      const response = await fetch(`${base}${API_PATHS.env}`, {
+        method: 'GET',
+        redirect: 'error',
+        cache: 'no-store',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)])
+      })
+      if (!response.ok) return { registrationAvailable: false }
+      const env = await response.json()
+      return { registrationAvailable: env?.enable_registration === true && env?.personal_account_enabled === true }
+    } catch (error) {
+      // The registration link is optional; any failure keeps it hidden.
+      if (!request.signal.aborted) console.warn('[enterprise] registration env check failed', errorMessage(error))
+      return { registrationAvailable: false }
+    }
   })
 
   const completeSessionLoginWithTicket = async (ticket) => {

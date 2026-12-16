@@ -36,16 +36,16 @@ export const ACCOUNT_ERROR_COPY = Object.freeze({
     en: 'This sign-in session is no longer valid. Sign in again.'
   },
   seat_not_assigned: {
-    zh: '当前服务版本不支持直接登录，请联系管理员升级平台。',
-    en: 'This server uses a legacy sign-in policy. Ask your administrator to upgrade the platform.'
+    zh: '登录已失效，请重新登录。',
+    en: 'Your sign-in is no longer valid. Sign in again.'
   },
   seat_revoked: {
-    zh: '当前登录已失效，请重新登录。',
+    zh: '登录已失效，请重新登录。',
     en: 'Your sign-in is no longer valid. Sign in again.'
   },
   seat_limit_reached: {
-    zh: '当前平台仍启用了旧版接入限制，请联系管理员升级。',
-    en: 'This server still enforces a legacy access limit. Ask your administrator to upgrade.'
+    zh: '登录已失效，请重新登录。',
+    en: 'Your sign-in is no longer valid. Sign in again.'
   },
   license_invalid: {
     zh: '平台客户端授权无效，请联系管理员。',
@@ -88,8 +88,8 @@ export const ACCOUNT_ERROR_COPY = Object.freeze({
     en: 'This sign-in authorization failed. Start sign-in again.'
   },
   network_error: {
-    zh: '无法连接企业平台，请检查地址和网络。',
-    en: 'Could not reach the enterprise platform. Check the service address and your network.'
+    zh: '无法连接平台，请检查地址和网络。',
+    en: 'Could not reach the platform. Check the service address and your network.'
   },
   invalid_response: {
     zh: '平台响应异常，请检查服务地址或联系管理员。',
@@ -104,8 +104,8 @@ export const ACCOUNT_ERROR_COPY = Object.freeze({
     en: 'This model is not authorized or is unavailable. Refresh the model list or contact your administrator.'
   },
   vault_decrypt_failed: {
-    zh: '企业登录凭证无法解密。',
-    en: 'Enterprise credential vault could not be decrypted.'
+    zh: '登录凭证无法解密。',
+    en: 'Sign-in credential vault could not be decrypted.'
   }
 })
 

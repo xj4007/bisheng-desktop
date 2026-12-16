@@ -9,7 +9,7 @@ it('registers the V1.3.1 source order and replaces the existing favorites instea
   const { records, service, render } = fixture()
   const disposers = registerCollectionTabs(service, key => copy.zh[key], render)
   expect([...records.keys()]).toEqual(['enterprise', 'market', 'favorites', 'mine'])
-  expect([...records.values()].map(item => item.label)).toEqual(['来自企业', '工作台市场', '我的收藏', '已安装'])
+    expect([...records.values()].map(item => item.label)).toEqual(['来自平台', '工作台市场', '我的收藏', '已安装'])
   expect(records.get('favorites')).toMatchObject({ replace: true })
   expect(records.get('favorites').render()).toEqual({ kind: 'all', favoritesOnly: true, publicMarket: true })
   expect(records.get('mine').render({ renderDefault: () => 'Native installed cards' })).toEqual({ kind: 'cloud', installedOnly: true, defaultContent: 'Native installed cards' })
@@ -46,10 +46,10 @@ it('renders the ordered tabs without the cloud catalog, and three when the marke
     disposers = registerCollectionTabs(service, key => copy.zh[key], () => React.createElement('div', null, 'Collection'))
     await React.act(async () => { root.render(React.createElement(api.Market, { service })) })
     const tabs = () => [...document.querySelectorAll('[role="tab"]')]
-    expect(tabs().map(item => item.textContent)).toEqual(['来自企业', '工作台市场', '我的收藏', '已安装'])
+    expect(tabs().map(item => item.textContent)).toEqual(['来自平台', '工作台市场', '我的收藏', '已安装'])
     expect(tabs()[0].getAttribute('aria-selected')).toBe('true')
     await React.act(async () => { for (const dispose of disposers) dispose(); disposers = registerCollectionTabs(service, key => copy.zh[key], () => null, false) })
-    expect(tabs().map(item => item.textContent)).toEqual(['来自企业', '我的收藏', '已安装'])
+    expect(tabs().map(item => item.textContent)).toEqual(['来自平台', '我的收藏', '已安装'])
     await React.act(async () => { tabs()[0].dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
     expect(tabs()[1].getAttribute('aria-selected')).toBe('true')
   } finally {

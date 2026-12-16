@@ -9,7 +9,7 @@ import { expect, it, vi } from 'vitest'
 // Coverage AC: AC-03, AC-30, AC-31, AC-56.
 const source = await readFile(new URL('../packages/dsh-desktop-enterprise/client.js', import.meta.url), 'utf8')
 const localeSource = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-locale/lib/client.js', import.meta.url), 'utf8')
-it.each(['zh', 'en'])('renders legacy-server upgrade guidance without a request id in %s', async language => {
+it.each(['zh', 'en'])('renders neutral sign-in failure guidance without a request id in %s', async language => {
   const dom = new JSDOM('<html><div id="root"></div></html>', { url: 'http://localhost/' })
   vi.stubGlobal('window', dom.window)
   vi.stubGlobal('document', dom.window.document)
@@ -34,8 +34,8 @@ it.each(['zh', 'en'])('renders legacy-server upgrade guidance without a request 
     })
     const alert = dom.window.document.querySelector('[role="alert"]')
     expect(alert?.textContent).toBe(language === 'zh'
-      ? '当前服务版本不支持直接登录，请联系管理员升级平台。'
-      : 'This server uses a legacy sign-in policy. Ask your administrator to upgrade the platform.')
+      ? '登录已失效，请重新登录。'
+      : 'Your sign-in is no longer valid. Sign in again.')
     expect(alert?.textContent).not.toContain('req-no-seat')
   } finally {
     await act(async () => { disposers.reverse().forEach(dispose => dispose()); root.unmount() })

@@ -5,4 +5,4 @@ export function enterpriseProductName(env = process.env) {
 }
 
 // A Web host cannot provide desktop authorization, even when its display name is configured.
-export const DESKTOP_AUTHORIZATION_UNAVAILABLE = 'Enterprise plugins require the desktop authorization service. Open the market in the desktop app or contact your administrator.'
+export const DESKTOP_AUTHORIZATION_UNAVAILABLE = 'Plugins require the desktop authorization service. Open the market in the desktop app or contact your administrator.'

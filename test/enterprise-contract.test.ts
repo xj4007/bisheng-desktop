@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   API_PATHS,
   CLIENT_ID,
@@ -28,6 +28,26 @@ async function postJson(url: string, body: unknown, headers: Record<string, stri
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body)
   })
+}
+
+function registerEnterpriseRoutes(config?: Record<string, unknown>) {
+  const routes = new Map<string, { fetch: (request: Request) => Promise<Response> }>()
+  const ctx = {
+    connection: {
+      fetch: {
+        register(route: { path: string, fetch: (request: Request) => Promise<Response> }) {
+          routes.set(route.path, route)
+          return () => undefined
+        }
+      }
+    },
+    llm: { registerAdapter: () => () => undefined },
+    effect: (callback: () => unknown) => callback(),
+    provide: () => undefined,
+    inject: () => undefined
+  }
+  applyEnterprise(ctx as never, config)
+  return routes
 }
 
 async function issueSession(origin: string) {
@@ -136,6 +156,7 @@ describe('BiSheng compatible client API mock', () => {
       '/api/enterprise.state',
       '/api/enterprise.profile.refresh',
       '/api/enterprise.base.inspect',
+      '/api/enterprise.registration',
       '/api/enterprise.login.start',
       '/api/enterprise.login.manual',
       '/api/enterprise.deep-link.inspect',
@@ -147,6 +168,87 @@ describe('BiSheng compatible client API mock', () => {
       '/api/enterprise.chat.delete'
     ])
     expect(routes.every(route => route.requestBody === 'buffered')).toBe(true)
+  })
+
+  it('exposes the configured default platform address through the state route', async () => {
+    const routes = new Map<string, { fetch: (request: Request) => Promise<Response> }>()
+    const ctx = {
+      connection: {
+        fetch: {
+          register(route: { path: string, fetch: (request: Request) => Promise<Response> }) {
+            routes.set(route.path, route)
+            return () => undefined
+          }
+        }
+      },
+      llm: { registerAdapter: () => () => undefined },
+      effect: (callback: () => unknown) => callback(),
+      provide: () => undefined,
+      inject: () => undefined
+    }
+    applyEnterprise(ctx as never, { defaultBase: 'https://platform.example.com/team/' })
+    const stateRoute = routes.get('/api/enterprise.state')
+    expect(stateRoute).toBeTruthy()
+    const response = await stateRoute!.fetch(new Request('http://localhost/api/enterprise.state'))
+    expect(await response.json()).toMatchObject({ defaultBase: 'https://platform.example.com/team' })
+  })
+
+  it('opens the registration link only when both platform switches are enabled', async () => {
+    const originalFetch = globalThis.fetch
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const request = () => new Request('http://localhost/api/enterprise.registration', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ base: 'https://platform.example.com/team/' })
+      })
+      const available = async (fetchImpl: typeof fetch) => {
+        globalThis.fetch = fetchImpl
+        const route = registerEnterpriseRoutes().get('/api/enterprise.registration')
+        expect(route).toBeTruthy()
+        const response = await route!.fetch(request())
+        expect(response.status).toBe(200)
+        return (await response.json()).registrationAvailable
+      }
+
+      let requested = ''
+      const env = async (body: unknown) => available(async (url) => {
+        requested = String(url)
+        return Response.json(body)
+      })
+      expect(await env({ enable_registration: true, personal_account_enabled: true })).toBe(true)
+      expect(requested).toBe('https://platform.example.com/team/api/v1/env')
+      expect(await env({ enable_registration: true, personal_account_enabled: false })).toBe(false)
+      expect(await env({ enable_registration: true })).toBe(false)
+      expect(await env({ enable_registration: 'true', personal_account_enabled: true })).toBe(false)
+      expect(await available(async () => new Response('unavailable', { status: 503 }))).toBe(false)
+      expect(await available(async () => new Response('not-json', { status: 200 }))).toBe(false)
+      expect(await available(async () => { throw new TypeError('network down') })).toBe(false)
+    } finally {
+      globalThis.fetch = originalFetch
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('rejects an unvalidated platform address before checking registration', async () => {
+    const originalFetch = globalThis.fetch
+    let called = false
+    globalThis.fetch = async () => {
+      called = true
+      return Response.json({ enable_registration: true, personal_account_enabled: true })
+    }
+    try {
+      const route = registerEnterpriseRoutes().get('/api/enterprise.registration')
+      const response = await route!.fetch(new Request('http://localhost/api/enterprise.registration', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ base: 'ftp://platform.example.com' })
+      }))
+      expect(response.status).toBe(400)
+      expect(called).toBe(false)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 
   it('accepts supported config versions while preserving the server version', () => {

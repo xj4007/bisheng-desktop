@@ -112,6 +112,13 @@ try {
     assert.equal(avatar().dataset.avatarVariant, 'initial')
     assert.equal(avatar().textContent, 'B')
     assert.equal(avatar().querySelector('img'), null)
+
+    // The account menu shows the current tenant identity when the host provides it.
+    accountState = { connected: true, connectionKey: 'tenant-b', tenant: { id: 't1', name: '个人版' }, user: { id: 'u2', username: 'bella', display_name: 'Bella Chen' } }
+    await mountAvatar('with-tenant')
+    await act(async () => avatar().closest('button').click())
+    const identity = dom.window.document.querySelector('.dshAccountMenuIdentity')
+    assert.equal(identity.querySelector('small').textContent, '个人版')
   } finally { await act(async () => avatarRoot.unmount()) }
   console.log('PASS')
 } finally {

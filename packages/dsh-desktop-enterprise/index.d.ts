@@ -35,4 +35,4 @@ export declare function provideEnterpriseBroker(
   ctx: unknown,
   broker: EnterpriseBrokerInput
 ): EnterpriseBrokerEndpoint | null
-export declare function apply(ctx: Context, config?: { broker?: EnterpriseBrokerInput }): void
+export declare function apply(ctx: Context, config?: { broker?: EnterpriseBrokerInput; defaultBase?: string }): void

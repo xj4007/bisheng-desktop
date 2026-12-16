@@ -63,7 +63,7 @@ async function client(initial, language = 'zh', workbenches, stateResponses = []
 const account = { connected: true, base: 'https://bisheng.example', tenant: { id: '1', name: '企业一' }, user: { id: '20' }, sessionExpiresAt: new Date(Date.now() + 60000).toISOString() }
 
 describe('enterprise plugins entry', () => {
-  it('adds the 企业市场 top-level tab after login, replaces account context on tenant switch, and removes it on logout', async () => {
+  it('adds the 插件市场 top-level tab after login, replaces account context on tenant switch, and removes it on logout', async () => {
     const app = await client({ connected: false })
     expect(app.registrations.has('enterprise-market')).toBe(false)
     app.set(account); await app.sync()
@@ -72,7 +72,7 @@ describe('enterprise plugins entry', () => {
     expect(app.injectedSlots).toContain('plugins.tab')
     expect(app.injectedSlots).not.toContain('plugins.item')
     expect(app.injectedSlots).not.toContain('settings.plugins.tab')
-    expect(entry.config.label()).toBe('企业市场')
+    expect(entry.config.label()).toBe('插件市场')
     expect([...app.registrations.values()].some(({ config }) => ['settings.plugins.tab', 'plugins.item'].includes(config.name) && config.id === 'enterprise-market')).toBe(false)
     expect(entry.component({ view: 'page' }).props.account.tenant.id).toBe('1')
     app.set({ ...account, tenant: { id: '2', name: '企业二' } }); await app.sync()
@@ -104,7 +104,7 @@ describe('enterprise plugins entry', () => {
     const app = await client(account, 'zh', undefined, [{ ok: false, status: 503 }])
     expect(app.registrations.has('enterprise-market')).toBe(false)
     await vi.advanceTimersByTimeAsync(1000)
-    expect(app.registrations.get('enterprise-market').config.label()).toBe('企业市场')
+    expect(app.registrations.get('enterprise-market').config.label()).toBe('插件市场')
   })
   it('bounds transient account retries', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -131,7 +131,7 @@ describe('enterprise plugins entry', () => {
   })
   it('localizes the market tab label in English', async () => {
     const app = await client(account, 'en')
-    expect(app.registrations.get('enterprise-market').config.label()).toBe('Enterprise Market')
+    expect(app.registrations.get('enterprise-market').config.label()).toBe('Plugin market')
   })
   it('discards an older login response arriving after logout and removes expired sessions', async () => {
     const app = await client(account)
