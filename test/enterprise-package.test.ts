@@ -493,6 +493,93 @@ it('keeps sign-in focused and shows unified credits without model quotas', async
     }
   })
 
+  it('surfaces unconfigured personal-plan flags from local session responses', async () => {
+    const testDir = join(tmpdir(), `dsh-test-unconfigured-${Date.now()}`)
+    mkdirSync(testDir, { recursive: true })
+    const prevDshHome = process.env.DSH_HOME
+    process.env.DSH_HOME = testDir
+    try {
+      const sessionFile = join(testDir, 'enterprise-session.json')
+      const initialSession = {
+        base: 'https://bisheng.example.com',
+        tokens: {
+          base: 'https://bisheng.example.com',
+          token_type: 'Bearer',
+          access_token: 'initial-access-token',
+          access_expires_at: new Date(Date.now() + 3600_000).toISOString(),
+          refresh_token: 'initial-refresh-token',
+          refresh_expires_at: new Date(Date.now() + 86400_000).toISOString(),
+          session_id: 'test-session-id',
+          session_expires_at: new Date(Date.now() + 86400_000).toISOString(),
+          user: { id: 'u1', username: 'alice', display_name: 'Test User' },
+          tenant: { id: 't1', name: 'Personal', tenant_type: 'personal' }
+        },
+        user: { id: 'u1', username: 'alice', display_name: 'Test User' },
+        tenant: { id: 't1', name: 'Personal', tenant_type: 'personal' }
+      }
+      writeFileSync(sessionFile, JSON.stringify(initialSession), 'utf8')
+
+      const routes = new Map<string, (req: Request) => Promise<Response>>()
+      const ctx: Record<string, unknown> = {
+        provide: vi.fn(),
+        get: vi.fn(),
+        inject: vi.fn(),
+        on: vi.fn(() => () => undefined),
+        effect: vi.fn(),
+        connection: {
+          fetch: {
+            register: (spec: { path: string, fetch: (req: Request) => Promise<Response> }) => {
+              routes.set(spec.path, spec.fetch)
+              return () => { routes.delete(spec.path) }
+            }
+          }
+        },
+        loader: {}
+      }
+      const originalFetch = globalThis.fetch
+      globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/api/v1/dsh/models')) {
+          return new Response(JSON.stringify({ object: 'list', data: [], models_unconfigured: true }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' }
+          })
+        }
+        if (url.includes('/api/v1/dsh/usage')) {
+          return new Response(JSON.stringify({
+            used: 0,
+            limit: 0,
+            remaining: 0,
+            source: 'live',
+            quota_state: 'available',
+            quota_unconfigured: true,
+            models_unconfigured: true
+          }), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+        return new Response('Not found', { status: 404 })
+      }) as unknown as typeof fetch
+
+      try {
+        applyEnterprise(ctx as unknown as Parameters<typeof applyEnterprise>[0], {})
+        const stateHandler = routes.get('/api/enterprise.state')
+        const state = await (await stateHandler!(new Request('http://127.0.0.1/api/enterprise.state'))).json()
+        expect(state).toMatchObject({
+          connected: true,
+          modelsAvailable: false,
+          modelsUnconfigured: true,
+          tenant: { id: 't1', name: 'Personal', tenant_type: 'personal' },
+          usage: { quota_unconfigured: true, models_unconfigured: true }
+        })
+      } finally {
+        globalThis.fetch = originalFetch
+      }
+    } finally {
+      if (prevDshHome !== undefined) process.env.DSH_HOME = prevDshHome
+      else delete process.env.DSH_HOME
+      rmSync(testDir, { recursive: true, force: true })
+    }
+  })
+
   it('automatically refreshes tokens when access token needs refresh', async () => {
     const testDir = join(tmpdir(), `dsh-test-refresh-${Date.now()}`)
     mkdirSync(testDir, { recursive: true })

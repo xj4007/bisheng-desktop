@@ -98,6 +98,7 @@ export declare function parseToken(value: unknown, base: string, receivedAt?: nu
 }
 export declare function parseModels(value: unknown): EnterpriseModel[]
 export declare function parseModelsLenient(value: unknown): EnterpriseModel[]
+export declare function parseModelsResponseLenient(value: unknown): { models: EnterpriseModel[]; modelsUnconfigured: boolean }
 export declare function unavailableUsage(): {
   source: 'unavailable'
   quota_state: 'unavailable'
@@ -113,6 +114,8 @@ export declare function parseUsage(value: unknown): Record<string, unknown> & {
   limit: number | null
   remaining: number | null
   as_of: string | null
+  quota_unconfigured?: boolean
+  models_unconfigured?: boolean
 }
 export declare function parseUsageLenient(value: unknown): {
   source: 'live' | 'persisted' | 'unavailable'
@@ -125,6 +128,8 @@ export declare function parseUsageLenient(value: unknown): {
   billing_timezone?: string
   period_start?: string
   reset_at?: string
+  quota_unconfigured?: boolean
+  models_unconfigured?: boolean
 }
 export declare function accessNeedsRefresh(session: { access_expires_at: string }, now?: number): boolean
 export declare function requestJson(base: string, path: string, options?: Record<string, unknown>): Promise<{

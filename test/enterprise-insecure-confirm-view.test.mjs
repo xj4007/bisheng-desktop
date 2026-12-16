@@ -332,3 +332,26 @@ it('replaces the login guidance with account details after successful sign-in', 
   expect(page.document.querySelector('.dshEnterpriseLoginIntro')).toBeNull()
   expect(page.text()).toContain('Alice')
 })
+
+it.each(['zh', 'en'])('shows the unconfigured plan hint for missing models and quota in %s', async language => {
+  const page = await mountEnterprise({
+    ...connectedAccount(),
+    tenant: { id: 't1', name: 'Personal', tenant_type: 'personal' },
+    models: [],
+    modelsAvailable: false,
+    modelsUnconfigured: true,
+    usage: {
+      source: 'live',
+      quota_state: 'available',
+      used: 0,
+      limit: 0,
+      remaining: 0,
+      quota_unconfigured: true,
+      models_unconfigured: true
+    }
+  }, { language })
+  const hint = language === 'zh' ? '套餐尚未配置，请联系管理员' : 'Plan not configured. Contact your administrator.'
+  expect(page.text()).toContain(hint)
+  expect(page.document.querySelector('.dshEnterpriseHint').textContent).toContain(hint)
+  expect(page.text()).not.toContain(language === 'zh' ? '暂无可用模型' : 'No models are available')
+})

@@ -67,6 +67,7 @@ export interface EnterprisePublicIdentity {
   username?: string
   display_name?: string
   name?: string
+  tenant_type?: 'personal' | 'standard'
 }
 
 export interface EnterprisePublicUsage {
@@ -80,6 +81,8 @@ export interface EnterprisePublicUsage {
   billing_timezone?: string
   period_start?: string
   reset_at?: string
+  quota_unconfigured?: boolean
+  models_unconfigured?: boolean
 }
 
 export interface EnterprisePublicModel {
@@ -109,6 +112,7 @@ export interface EnterprisePublicState {
   revision: number
   models: EnterprisePublicModel[]
   modelsAvailable: boolean
+  modelsUnconfigured?: boolean
   base?: string
   user?: EnterprisePublicIdentity
   tenant?: EnterprisePublicIdentity
@@ -194,6 +198,7 @@ export class EnterpriseService {
   private vaultGeneration = 0
   private models: EnterprisePublicModel[] = []
   private modelsAvailable = false
+  private modelsUnconfigured = false
   private usage: EnterprisePublicUsage | undefined
   private modelUsage: Record<string, EnterprisePublicUsage> = {}
   private error: string | undefined
@@ -354,6 +359,7 @@ export class EnterpriseService {
         ...(model.pricing_hint === undefined ? {} : { pricing_hint: { ...model.pricing_hint } })
       })),
       modelsAvailable: this.modelsAvailable && (this.phase === 'connected' || this.phase === 'refreshing'),
+      modelsUnconfigured: this.modelsUnconfigured && (this.phase === 'connected' || this.phase === 'refreshing'),
       ...(this.session?.base ? { base: this.session.base } : {}),
       ...(publicIdentity(this.profile.user ?? this.session?.user) ? { user: publicIdentity(this.profile.user ?? this.session?.user) } : {}),
       ...(publicIdentity(this.session?.tenant) ? { tenant: publicIdentity(this.session?.tenant) } : {}),
@@ -754,6 +760,7 @@ export class EnterpriseService {
       if (isTransientPlatformError(error)) {
         this.phase = this.session ? 'degraded' : 'idle'
         this.modelsAvailable = false
+        this.modelsUnconfigured = false
         this.publish()
         this.note('refresh_degraded', noteFromError(error))
         return this.snapshot()
@@ -787,6 +794,7 @@ export class EnterpriseService {
       this.allowPrivateHttpForSession = false
       this.models = []
       this.modelsAvailable = false
+      this.modelsUnconfigured = false
       this.usage = undefined
       this.modelUsage = {}
       this.phase = 'reauthRequired'
@@ -818,7 +826,8 @@ export class EnterpriseService {
         }
       )
       if (this.epoch !== expectedEpoch) return
-      const parsedModels = contract.parseModelsLenient(modelsResult.body)
+      const parsedModelsResponse = contract.parseModelsResponseLenient(modelsResult.body)
+      const parsedModels = parsedModelsResponse.models
       this.models = parsedModels.map((model) => ({
         id: model.id,
         display_name: model.display_name,
@@ -832,6 +841,7 @@ export class EnterpriseService {
         ...(model.pricing_hint === undefined ? {} : { pricing_hint: model.pricing_hint })
       }))
       this.modelsAvailable = this.models.length > 0
+      this.modelsUnconfigured = parsedModelsResponse.modelsUnconfigured
       const seededUsage: Record<string, EnterprisePublicUsage> = {}
       for (const model of parsedModels) {
         if (model.usage) seededUsage[model.id] = model.usage
@@ -844,6 +854,7 @@ export class EnterpriseService {
     } catch (error) {
       if (this.epoch !== expectedEpoch) return
       this.modelsAvailable = false
+      this.modelsUnconfigured = false
       this.rememberRequest(error)
       if (isTransientPlatformError(error)) this.phase = 'degraded'
     }
@@ -874,7 +885,8 @@ export class EnterpriseService {
         }
       )
       if (this.epoch !== epoch) return
-      const parsedModels = contract.parseModelsLenient(modelsResult.body)
+      const parsedModelsResponse = contract.parseModelsResponseLenient(modelsResult.body)
+      const parsedModels = parsedModelsResponse.models
       this.models = parsedModels.map((model) => ({
         id: model.id,
         display_name: model.display_name,
@@ -888,6 +900,7 @@ export class EnterpriseService {
         ...(model.pricing_hint === undefined ? {} : { pricing_hint: model.pricing_hint })
       }))
       this.modelsAvailable = this.models.length > 0
+      this.modelsUnconfigured = parsedModelsResponse.modelsUnconfigured
       if (this.phase === 'degraded') this.phase = 'connected'
       this.clearError()
       this.publish()
@@ -908,6 +921,7 @@ export class EnterpriseService {
         return
       }
       this.modelsAvailable = false
+      this.modelsUnconfigured = false
       this.phase = this.session ? 'degraded' : this.phase
       this.rememberRequest(error)
       this.publish()
@@ -1805,6 +1819,7 @@ export class EnterpriseService {
     this.allowPrivateHttpForSession = false
     this.models = []
     this.modelsAvailable = false
+    this.modelsUnconfigured = false
     this.usage = undefined
     this.modelUsage = {}
     this.phase = this.options.vault.available ? phase : 'disabled'
@@ -1832,6 +1847,7 @@ export class EnterpriseService {
   private pauseSessionForRelogin(): void {
     this.revokeAuditCapability()
     this.modelsAvailable = false
+    this.modelsUnconfigured = false
     this.publish()
   }
 
@@ -2015,7 +2031,10 @@ function publicIdentity(value?: EnterprisePublicIdentity): EnterprisePublicIdent
     ...(value.id ? { id: value.id } : {}),
     ...(value.username ? { username: value.username } : {}),
     ...(value.display_name ? { display_name: value.display_name } : {}),
-    ...(value.name ? { name: value.name } : {})
+    ...(value.name ? { name: value.name } : {}),
+    ...(value.tenant_type === 'personal' || value.tenant_type === 'standard'
+      ? { tenant_type: value.tenant_type }
+      : {})
   }
   return Object.keys(identity).length > 0 ? identity : undefined
 }
@@ -2027,6 +2046,7 @@ function publicStateSignature(state: EnterprisePublicState): string {
     phase: state.phase,
     models: state.models,
     modelsAvailable: state.modelsAvailable,
+    modelsUnconfigured: state.modelsUnconfigured,
     audit_context: state.audit_context,
     audit_conversation_title: state.audit_conversation_title,
     auditTitleEpoch: state.auditTitleEpoch,

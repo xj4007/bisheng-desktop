@@ -162,7 +162,9 @@ window.__ModuleLoader__.load({
       invalid_response: '平台响应异常，请检查服务地址或联系管理员。',
       contract_incompatible: '客户端与平台版本不兼容，请联系管理员更新。',
       model_not_allowed: '当前模型未获授权或已不可用，请刷新模型列表或联系管理员。',
-      vault_decrypt_failed: '登录凭证无法解密。'
+      vault_decrypt_failed: '登录凭证无法解密。',
+      personalPlan: '个人版',
+      planUnconfigured: '套餐尚未配置，请联系管理员'
     }
 
     const en = {
@@ -237,7 +239,9 @@ window.__ModuleLoader__.load({
       invalid_response: 'The platform returned an unexpected response. Check the service address or contact your administrator.',
       contract_incompatible: 'This client is incompatible with the platform. Ask your administrator to update it.',
       model_not_allowed: 'This model is not authorized or is unavailable. Refresh the model list or contact your administrator.',
-      vault_decrypt_failed: 'Sign-in credential vault could not be decrypted.'
+      vault_decrypt_failed: 'Sign-in credential vault could not be decrypted.',
+      personalPlan: 'Personal plan',
+      planUnconfigured: 'Plan not configured. Contact your administrator.'
     }
 
     function installStyles() {
@@ -274,6 +278,13 @@ window.__ModuleLoader__.load({
         .dshEnterpriseRegister { margin: 12px 0 0; font-size: 13px; line-height: 1.6; }
         .dshEnterpriseRegister a { color: var(--dsw-alias-link); text-decoration: none; }
         .dshEnterpriseRegister a:hover { text-decoration: underline; }
+        .dshPlanUnconfiguredHint {
+          margin: 6px 0 0;
+          color: var(--dsw-alias-label-secondary);
+          font-size: 12px;
+          line-height: 1.5;
+          text-align: center;
+        }
         .dshEnterprisePendingCopy { flex: 1; }
         .dshEnterpriseManagedModels { margin: 16px 0; }
         .dshEnterprise h3 {
@@ -1081,6 +1092,7 @@ window.__ModuleLoader__.load({
     }
 
     function usageText(usage, language, t) {
+      if (usage?.quota_unconfigured === true) return t('planUnconfigured')
       if (!usage || usage.source === 'unavailable' || usage.quota_state === 'unavailable') {
         return t('usageUnavailable')
       }
@@ -1450,6 +1462,7 @@ window.__ModuleLoader__.load({
 
       const connected = state?.connected === true
       const models = Array.isArray(state?.models) ? state.models : []
+      const modelsUnconfigured = state?.modelsUnconfigured === true || state?.usage?.models_unconfigured === true
       const userLabel = state?.user?.display_name || state?.user?.username || state?.user?.id || '—'
       const language = readUiLanguage()
       const usageIdentity = JSON.stringify([state?.base ?? null, state?.tenant?.id ?? null, state?.user?.id ?? state?.user?.username ?? null])
@@ -1500,7 +1513,7 @@ window.__ModuleLoader__.load({
           models.length
             ? h('ul', { className: `dshEnterpriseModels${state.modelsAvailable ? '' : ' paused'}` },
               ...models.map((model) => renderModelRow(model, state, language, t)))
-            : h('p', { className: 'dshEnterpriseHint' }, t('noModels')))
+            : h('p', { className: 'dshEnterpriseHint' }, t(modelsUnconfigured ? 'planUnconfigured' : 'noModels')))
         : h(React.Fragment, null,
           h('label', { className: 'dshEnterpriseLabel', style: { marginTop: 16 } },
             t('platform'),
@@ -2131,6 +2144,14 @@ window.__ModuleLoader__.load({
       return { account, error, busy, refresh, logout, imageFailed, imageAttempt }
     }
 
+    function PlanUnconfiguredHint({ t }) {
+      const identity = useAccountIdentity()
+      const account = identity.account
+      if (account?.connected !== true) return null
+      if (account.modelsUnconfigured !== true && account.usage?.models_unconfigured !== true) return null
+      return h('p', { className: 'dshPlanUnconfiguredHint', role: 'status' }, t('planUnconfigured'))
+    }
+
     function ApprovalsDialog({ open, onClose, t }) {
       useEffect(() => {
         window.dispatchEvent(new CustomEvent('dsh-desktop:approvals-visibility', { detail: { open } }))
@@ -2233,9 +2254,17 @@ window.__ModuleLoader__.load({
       const name = [identity.account?.user?.display_name, identity.account?.user?.username, identity.account?.user?.id].find(value => typeof value === 'string' && value.trim())
       const label = name || t(identity.account ? 'signedOut' : identity.error ? 'identityError' : 'identityLoading')
       const connected = identity.account?.connected === true
-      const accountIdentity = connected && typeof identity.account?.tenant?.name === 'string' ? identity.account.tenant.name.trim() : ''
       const quota = identity.account?.usage
-      const credits = !identity.error && quota && quota.source !== 'unavailable' && quota.quota_state !== 'unavailable'
+      const quotaUnconfigured = quota?.quota_unconfigured === true
+      const tenant = identity.account?.tenant
+      const identityText = connected
+        ? tenant?.tenant_type === 'personal'
+          ? t('personalPlan')
+          : typeof tenant?.name === 'string' && tenant.name.trim()
+            ? tenant.name.trim()
+            : t('enterpriseAccount')
+        : t('signInHint')
+      const credits = !identity.error && !quotaUnconfigured && quota && quota.source !== 'unavailable' && quota.quota_state !== 'unavailable'
         && Number.isFinite(quota.limit) && Number.isFinite(quota.used)
         ? new Intl.NumberFormat(t('numberLocale'), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.max(0, quota.limit - quota.used) / 1_000_000)
         : null
@@ -2272,8 +2301,11 @@ window.__ModuleLoader__.load({
           } },
             h('span', { className: 'dshAccountAvatarWrap' }, h(AccountAvatar, avatarProps), badge),
             wide && h('span', { className: 'dshAccountTriggerCopy' }, h('span', null, label)), wide && h(IconChevronDownOutlineRegular)) },
-          h('div', { className: 'dshAccountMenuIdentity' }, h(AccountAvatar, avatarProps), h('div', null, h('strong', null, label), h('small', null, connected ? accountIdentity || t('enterpriseAccount') : t('signInHint'))),
-            connected && h('div', { className: 'dshAccountMenuCredits', role: 'status' }, h('strong', null, credits ?? '—'), h('small', null, t(credits === null ? 'creditsUnavailable' : 'creditsRemaining')))),
+          h('div', { className: 'dshAccountMenuIdentity' }, h(AccountAvatar, avatarProps), h('div', null, h('strong', null, label), h('small', null, identityText)),
+            connected && h('div', { className: 'dshAccountMenuCredits', role: 'status' },
+              quotaUnconfigured
+                ? h('small', { className: 'dshAccountMenuPlanHint' }, t('planUnconfigured'))
+                : h(React.Fragment, null, h('strong', null, credits ?? '—'), h('small', null, t(credits === null ? 'creditsUnavailable' : 'creditsRemaining'))))),
           h(MenuItemButton, { icon: h(IconSettingsOutlineRegular), shortcut: settingsShortcut, disabled: busy, onSelect: () => { setMenuOpen(false); openSettings() } }, t('settings')),
           connected && h(MenuItemButton, { icon: h(AccountMenuIcon, { kind: 'account' }), disabled: busy, onSelect: openAccountSettings }, t('accountSettings')),
           Boolean(window.dshEnterpriseChat) && h(MenuItemButton, { icon: h(IconChecklistOutlineRegular), disabled: busy || !connected, onSelect: () => { setMenuOpen(false); setApprovalsOpen(true) } },
@@ -2301,6 +2333,7 @@ window.__ModuleLoader__.load({
       .dshAccountAvatar{display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:50%;overflow:hidden;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font-size:11px;font-weight:600}.dshAccountAvatar[data-avatar-variant='image']{background:none}.dshAccountAvatar[data-avatar-variant='initial']{--dsw-alias-user-avatar-fill:light-dark(rgb(202 205 212),rgb(95 95 96));--dsw-alias-user-avatar-ink:#fff;background:var(--dsw-alias-user-avatar-fill);color:var(--dsw-alias-user-avatar-ink);font-weight:500}.dshAccountAvatarWrap{position:relative;display:flex;flex:none}.dshAccountBadge{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--dsw-alias-state-error-primary);color:#fff;font-size:10px;font-weight:600;line-height:1}.dshAccountAvatarWrap>.dshAccountBadge{position:absolute;top:-4px;right:-6px}.dshAccountMenuRow{display:flex;align-items:center;gap:8px;min-width:0}.dshAccountTriggerCopy{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;font-size:13px}.dshAccountTriggerCopy>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshAccountTriggerCopy small,.dshAccountMenuIdentity small{color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:400}
       .dshAccountMenu{min-width:248px;max-width:min(320px,calc(100vw - 24px))}.dshAccountMenuWide{position-anchor:--dsh-desktop-account-trigger;box-sizing:border-box;width:anchor-size(width);min-width:0;max-width:none;left:anchor(left)!important}.dshAccountMenuIdentity{display:flex;align-items:center;gap:12px;padding:10px 10px 14px;margin-bottom:4px;border-bottom:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary)}.dshAccountMenuIdentity>div{display:flex;flex-direction:column;gap:4px;min-width:0}.dshAccountMenuIdentity strong{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dshAccountMenuError{font-size:12px;line-height:1.5;padding:4px 10px;color:var(--dsw-alias-label-secondary)}
       .dshAccountMenuIdentity>.dshAccountMenuCredits{flex:none;margin-left:auto;text-align:right;max-width:48%}.dshAccountMenuCredits strong{font-variant-numeric:tabular-nums}.dshAccountMenuIdentity>div:not(.dshAccountMenuCredits){flex:1;min-width:0}
+      .dshAccountMenuCredits .dshAccountMenuPlanHint{display:block;white-space:normal;line-height:1.4}
       .dshAccountDialog{width:min(420px,100%)}.dshAccountDialogActions{display:flex;justify-content:flex-end;gap:8px}.dshAccountDialogActions button{font:inherit;color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);border-radius:var(--dsw-radius-md);padding:7px 14px;cursor:pointer}.dshAccountDialogActions button:hover{background:var(--dsw-alias-interactive-bg-hover)}.dshAccountDialogActions button:disabled{opacity:.5;cursor:default}.dshAccountDialogActions .dshAccountDialogDanger{border-color:transparent;background:var(--dsw-alias-state-error-primary);color:#fff}.dshAccountDialogActions .dshAccountDialogDanger:hover{background:var(--dsw-alias-state-error-primary);opacity:.9}.dshAccountDialogError{margin:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-state-error-primary)}
       .dshApprovalsDialog{width:min(1080px,100%);height:min(800px,100%);max-height:100%;padding:0;gap:0}.dshApprovalsPanel{display:flex;flex:1;min-height:0;min-width:0}
       .dshApprovalsNav{box-sizing:border-box;display:flex;flex-direction:column;flex:none;gap:18px;width:188px;min-height:0;padding:22px 12px;overflow-y:auto}.dshApprovalsNavTitle{padding:0 12px;color:var(--dsw-alias-label-primary);font-size:16px;font-weight:500;line-height:24px}.dshApprovalsNavList{display:flex;flex-direction:column;gap:4px;overflow-y:auto}
@@ -2588,6 +2621,18 @@ window.__ModuleLoader__.load({
       }, 'enterprise: claimed inbox echo')
     }
 
+    function registerPlanUnconfiguredHint(ctx) {
+      const stops = ['conversation.hero.dock', 'conversation.composer.dock'].map(name =>
+        ctx.slots.inject(name, () => ctx.slots.register({
+          name,
+          id: 'desktop-plan-unconfigured',
+          order: 15,
+          locale: NS
+        }, PlanUnconfiguredHint))
+      )
+      return () => { for (const stop of stops) if (typeof stop === 'function') stop() }
+    }
+
     function apply(ctx) {
       if (typeof ctx.provide === 'function') {
         ctx.provide('enterpriseLauncher', { accountSectionId: ENTERPRISE_SECTION_ID })
@@ -2609,6 +2654,7 @@ window.__ModuleLoader__.load({
       ctx.effect(() => bindContentSafetyLocale(ctx.locale), 'enterprise: current content safety locale')
       const t = ctx.locale.bind(NS)
       accountTranslate = t
+      ctx.effect(() => registerPlanUnconfiguredHint(ctx), 'enterprise: unconfigured plan hint')
       ctx.effect(() => ctx.locale.register('settings.enterpriseMarket', { zh: marketZh, en: marketEn }), 'enterprise-market: translations')
       marketTranslate = ctx.locale.bind('settings.enterpriseMarket')
       const pricingHints = createPricingHintStore()
