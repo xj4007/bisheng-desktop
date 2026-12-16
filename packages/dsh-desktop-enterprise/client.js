@@ -36,7 +36,6 @@ window.__ModuleLoader__.load({
     const IconUserOutlineMedium = primitives.IconUserOutlineMedium || FallbackIcon
     const IconChevronDownOutlineRegular = primitives.IconChevronDownOutlineRegular || FallbackIcon
     const IconCloseOutlineRegular = primitives.IconCloseOutlineRegular || FallbackIcon
-    const LAST_BASE_KEY = 'dshDesktopEnterprise.lastBase'
     const MANUAL_FALLBACK_DELAY_MS = 8_000
     const ENTERPRISE_SECTION_ID = 'enterprise-account'
     const LEARN_MORE_URL = 'https://dshdesktop.com/zh/enterprise/deployment/'
@@ -105,7 +104,7 @@ window.__ModuleLoader__.load({
       platform: '平台地址',
       signInTitle: '登录',
       signInIntro: '登录后可使用聊天，以及平台为你授权的模型、工具和技能。',
-      platformHelp: '填写你平时访问平台的地址，也可以向管理员获取。',
+      platformHelp: '平台地址由管理员配置，客户端不可修改。',
       browserHelp: '下一步将在浏览器中打开平台登录页。',
       register: '没有账号？注册',
       authorizationHelp: '请在浏览器中完成登录并授权，再回到客户端继续。',
@@ -182,7 +181,7 @@ window.__ModuleLoader__.load({
       platform: 'Platform URL',
       signInTitle: 'Sign in',
       signInIntro: 'Sign in to use Chat and the models, tools, and skills authorized by the platform.',
-      platformHelp: 'Enter the URL you normally use for the platform, or ask your administrator for it.',
+      platformHelp: 'The platform URL is configured by your administrator and cannot be changed here.',
       browserHelp: 'The next step opens the platform sign-in page in your browser.',
       register: 'No account? Register',
       authorizationHelp: 'Complete sign-in and authorization in your browser, then return to the app to continue.',
@@ -1103,21 +1102,6 @@ window.__ModuleLoader__.load({
       return formatter.format(Math.max(0, usage.limit - usage.used) / 1_000_000)
     }
 
-    function readLastBase() {
-      try {
-        return localStorage.getItem(LAST_BASE_KEY) || ''
-      } catch {
-        return ''
-      }
-    }
-
-    function rememberBase(value) {
-      if (typeof value !== 'string' || !value.trim()) return
-      try {
-        localStorage.setItem(LAST_BASE_KEY, value.trim())
-      } catch {}
-    }
-
     function platformRegisterUrl(base) {
       const value = typeof base === 'string' ? base.trim() : ''
       if (!value) return ''
@@ -1284,7 +1268,7 @@ window.__ModuleLoader__.load({
 
     function EnterpriseSection({ t, renderSlot }) {
       const [state, setState] = useState(null)
-      const [base, setBase] = useState(readLastBase)
+      const [base, setBase] = useState('')
       const [ticket, setTicket] = useState('')
       const [manualFallbackReady, setManualFallbackReady] = useState(false)
       const [busy, setBusy] = useState(false)
@@ -1292,7 +1276,6 @@ window.__ModuleLoader__.load({
       const [errorCode, setErrorCode] = useState('')
       const [confirmation, setConfirmation] = useState(null)
       const stateRef = useRef(null)
-      const defaultApplied = useRef(false)
       const lifetime = useRef({ alive: true, revision: 0, failure: null })
       const [imageAttempt, setImageAttempt] = useState(0)
       const clearFailure = () => {
@@ -1335,11 +1318,9 @@ window.__ModuleLoader__.load({
             current.retryAfterProfile = false
             if (retry) { current.failure = null; setImageAttempt(value => value + 1) }
             if (reason) window.dispatchEvent(new CustomEvent(ACCOUNT_CHANGED_EVENT, { detail: { source: current, retryImage: retry } }))
-            if (next.base) { setBase(next.base); rememberBase(next.base) }
-            else if (!defaultApplied.current && !readLastBase() && typeof next.defaultBase === 'string' && next.defaultBase.trim()) {
-              defaultApplied.current = true
-              setBase(current => current || next.defaultBase.trim())
-            }
+            const configuredBase = typeof next.base === 'string' ? next.base.trim() : ''
+            const defaultBase = typeof next.defaultBase === 'string' ? next.defaultBase.trim() : ''
+            setBase(configuredBase || defaultBase)
             return next
           } catch (cause) {
             if (!current.alive || request.signal.aborted || revision !== current.revision) return
@@ -1520,15 +1501,9 @@ window.__ModuleLoader__.load({
             h('input', {
               className: 'dshEnterpriseInput',
               type: 'url',
-              inputMode: 'url',
-              autoComplete: 'url',
+              readOnly: true,
               'aria-describedby': 'dsh-enterprise-platform-help',
-              placeholder: 'https://bisheng.example.com',
-              value: base,
-              onChange: (event) => {
-                setBase(event.target.value)
-                rememberBase(event.target.value)
-              }
+              value: base
             })),
           h('p', { id: 'dsh-enterprise-platform-help', className: 'dshEnterpriseLoginHelp' }, t('platformHelp')),
           state?.secureStorageAvailable === false && state?.storageMode !== 'session'
@@ -1546,7 +1521,6 @@ window.__ModuleLoader__.load({
                   className: 'dshEnterpriseButton login',
                   disabled: busy || !base.trim(),
                   onClick: () => run(async () => {
-                    rememberBase(base)
                     const inspected = await api('/api/enterprise.base.inspect', { base })
                     if (inspected.insecurePrivateHttp) {
                       setConfirmation({ base: inspected.base, insecurePrivateHttp: true })
@@ -1612,7 +1586,6 @@ window.__ModuleLoader__.load({
                 })
                 setConfirmation(null)
                 setBase(result.base)
-                rememberBase(result.base)
                 openAuthorization(result)
                 await refreshState()
               })

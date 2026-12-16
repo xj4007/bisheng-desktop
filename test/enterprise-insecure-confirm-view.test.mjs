@@ -266,7 +266,7 @@ it.each(['zh', 'en'])('explains the account benefits, platform address and brows
   expect(page.document.querySelector('.dshEnterpriseLoginIntro').textContent).toContain(language === 'zh' ? '平台为你授权' : 'authorized by the platform')
   const field = page.document.querySelector('input[type=url]')
   const help = page.document.getElementById(field.getAttribute('aria-describedby'))
-  expect(help.textContent).toContain(language === 'zh' ? '向管理员获取' : 'ask your administrator')
+  expect(help.textContent).toContain(language === 'zh' ? '平台地址由管理员配置' : 'configured by your administrator')
   expect(page.text()).toContain(language === 'zh' ? '将在浏览器中打开平台登录页' : 'opens the platform sign-in page in your browser')
 })
 
@@ -287,19 +287,11 @@ it('hides the registration link when the registration check fails', async () => 
   expect(page.document.querySelector('.dshEnterpriseRegister')).toBeNull()
 })
 
-it('rechecks registration availability when the platform address changes', async () => {
-  const page = await mountEnterprise(
-    { ...idleAccount(), base: 'https://first.example.com/' },
-    { registrationAvailable: base => base === 'https://first.example.com/' }
-  )
-  expect(page.document.querySelector('.dshEnterpriseRegister a')?.getAttribute('href')).toBe('https://first.example.com/')
+it('shows the configured platform address as read-only', async () => {
+  const page = await mountEnterprise(idleAccount())
   const field = page.document.querySelector('input[type=url]')
-  await act(async () => {
-    const propsKey = Object.keys(field).find(key => key.startsWith('__reactProps'))
-    field[propsKey].onChange({ target: { value: 'https://second.example.com/' } })
-  })
-  await act(async () => {})
-  expect(page.document.querySelector('.dshEnterpriseRegister')).toBeNull()
+  expect(field.value).toBe(SERVICE)
+  expect(field.readOnly).toBe(true)
 })
 
 it('checks registration availability after the configured default platform address is prefilled', async () => {
@@ -314,6 +306,7 @@ it('prefills the configured default platform address without persisting it', asy
   const page = await mountEnterprise({ ...idleAccount(), base: '', defaultBase: 'https://platform.example.com/team' })
   const field = page.document.querySelector('input[type=url]')
   expect(field.value).toBe('https://platform.example.com/team')
+  expect(field.readOnly).toBe(true)
   expect(page.document.defaultView.localStorage.getItem('dshDesktopEnterprise.lastBase')).toBeNull()
 })
 
