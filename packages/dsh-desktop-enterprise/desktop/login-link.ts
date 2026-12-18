@@ -44,13 +44,13 @@ export function allowInsecureEnterpriseLoopback(): boolean {
 }
 
 export function registerEnterpriseLoginProtocol(): void {
-  const scheme = enterpriseLoginProtocol()
+  const schemes = [enterpriseLoginProtocol(), ...LEGACY_ENTERPRISE_LOGIN_PROTOCOLS]
   if (app.isPackaged) {
-    app.setAsDefaultProtocolClient(scheme)
+    for (const scheme of schemes) app.setAsDefaultProtocolClient(scheme)
     return
   }
   const scriptPath = process.argv[1] ? resolve(process.argv[1]) : process.cwd()
-  app.setAsDefaultProtocolClient(scheme, process.execPath, [scriptPath])
+  for (const scheme of schemes) app.setAsDefaultProtocolClient(scheme, process.execPath, [scriptPath])
 }
 
 export async function parseEnterpriseLoginLink(value: string) {
