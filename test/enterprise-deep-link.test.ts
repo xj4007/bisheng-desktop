@@ -31,6 +31,11 @@ describe('BiSheng enterprise deep link', () => {
     expect(() => parseEnterpriseLoginDeepLink('sanyunbuddy://login?server=' + encodeURIComponent(base), { protocols: ['dsh-desktop'] })).toThrow()
   })
 
+  it('accepts legacy login schemes in the deep-link inspector protocol list', () => {
+    const base = 'https://bisheng.example.com'
+    expect(parseEnterpriseLoginDeepLink('bisheng://login?server=' + encodeURIComponent(base)).serverUrl).toBe(base)
+  })
+
   it.each(['http://127.0.0.1:17860', 'http://[::1]:17860'])('allows literal loopback HTTP without a development opt-in: %s', (base) => {
     expect(normalizeEnterpriseServerUrl(base, { allowInsecureLoopback: false })).toBe(base)
     expect(isInsecurePrivateHttpOrigin(base)).toBe(false)

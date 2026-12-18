@@ -194,6 +194,19 @@ describe('BiSheng compatible client API mock', () => {
     expect(await response.json()).toMatchObject({ defaultBase: 'https://platform.example.com/team' })
   })
 
+  it('accepts a legacy login link from the deep-link inspector route', async () => {
+    const routes = registerEnterpriseRoutes()
+    const route = routes.get('/api/enterprise.deep-link.inspect')
+    expect(route).toBeTruthy()
+    const response = await route!.fetch(new Request('http://localhost/api/enterprise.deep-link.inspect', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'bisheng://login?server=' + encodeURIComponent('https://bisheng.example.com') })
+    }))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ base: 'https://bisheng.example.com' })
+  })
+
   it('opens the registration link only when both platform switches are enabled', async () => {
     const originalFetch = globalThis.fetch
     vi.spyOn(console, 'warn').mockImplementation(() => {})
