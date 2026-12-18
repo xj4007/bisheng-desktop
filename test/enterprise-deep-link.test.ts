@@ -36,6 +36,19 @@ describe('BiSheng enterprise deep link', () => {
     expect(parseEnterpriseLoginDeepLink('bisheng://login?server=' + encodeURIComponent(base)).serverUrl).toBe(base)
   })
 
+  it('accepts the trailing slash normalized by the Windows protocol handler', () => {
+    const base = 'https://bisheng.example.com'
+    const ticket = 'a'.repeat(43)
+    const link = 'sanyunbuddy://login/?server=' + encodeURIComponent(base) + '&identity_ticket=' + ticket
+    const parsed = parseEnterpriseLoginDeepLink(link)
+    expect(parsed.serverUrl).toBe(base)
+    expect(parsed.identityTicket).toBe(ticket)
+    expect(parsed.url).toBe(
+      'sanyunbuddy://login?server=' + encodeURIComponent(base) + '&identity_ticket=' + ticket
+    )
+    expect(enterpriseLoginDeepLinkFromArgv(['C:\\三云Buddy.exe', link])?.identityTicket).toBe(ticket)
+  })
+
   it('accepts one one-time ticket alongside the server origin', () => {
     const ticket = 'a'.repeat(43)
     const parsed = parseEnterpriseLoginDeepLink(

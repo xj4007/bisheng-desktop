@@ -82,7 +82,7 @@ export function parseEnterpriseLoginDeepLink(value, options = {}) {
   if (
     !isEnterpriseLoginProtocol(url.protocol, options) ||
     url.hostname !== 'login' ||
-    url.pathname !== '' ||
+    (url.pathname !== '' && url.pathname !== '/') ||
     url.username ||
     url.password ||
     url.hash
