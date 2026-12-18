@@ -119,10 +119,11 @@ function defaultBaseConfig(config) {
   }
 }
 
-function inspectedBase(base) {
+function inspectedBase(base, identityTicket) {
   return {
     base,
-    ...(isInsecurePrivateHttpOrigin(base) ? { insecurePrivateHttp: true } : {})
+    ...(isInsecurePrivateHttpOrigin(base) ? { insecurePrivateHttp: true } : {}),
+    ...(identityTicket ? { identityTicket } : {})
   }
 }
 
@@ -1133,7 +1134,7 @@ export function apply(ctx, config) {
   registerJsonRoute(connection, LOCAL_PATHS.inspectDeepLink, ['POST'], async (request) => {
     const body = await readJson(request)
     const parsed = parseEnterpriseLoginDeepLink(String(body?.url ?? ''), inspectUrlOptions())
-    return inspectedBase(parsed.serverUrl)
+    return inspectedBase(parsed.serverUrl, parsed.identityTicket)
   })
   registerJsonRoute(connection, LOCAL_PATHS.confirmDeepLink, ['POST'], async (request) => {
     const body = await readJson(request)

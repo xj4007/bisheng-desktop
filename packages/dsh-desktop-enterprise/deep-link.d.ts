@@ -3,6 +3,7 @@ export declare const ENTERPRISE_LOGIN_DEV_PROTOCOL = "sanyunbuddy-dev"
 export interface EnterpriseLoginDeepLink {
   url: string
   serverUrl: string
+  identityTicket?: string
 }
 export interface EnterpriseUrlOptions {
   /** Retained for compatibility; literal loopback HTTP is always allowed. */

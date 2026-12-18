@@ -36,6 +36,25 @@ describe('BiSheng enterprise deep link', () => {
     expect(parseEnterpriseLoginDeepLink('bisheng://login?server=' + encodeURIComponent(base)).serverUrl).toBe(base)
   })
 
+  it('accepts one one-time ticket alongside the server origin', () => {
+    const ticket = 'a'.repeat(43)
+    const parsed = parseEnterpriseLoginDeepLink(
+      'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&identity_ticket=' + ticket
+    )
+    expect(parsed.serverUrl).toBe('https://bisheng.example.com')
+    expect(parsed.identityTicket).toBe(ticket)
+    expect(parsed.url).toBe('sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&identity_ticket=' + ticket)
+  })
+
+  it.each([
+    'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&identity_ticket=short',
+    'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&identity_ticket=' + 'a'.repeat(44),
+    'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&identity_ticket=' + 'a'.repeat(43) + '!',
+    'sanyunbuddy://login?server=https%3A%2F%2Fbisheng.example.com&identity_ticket=' + 'a'.repeat(43) + '&identity_ticket=' + 'b'.repeat(43),
+  ])('rejects an invalid or duplicated identity ticket: %s', (link) => {
+    expect(() => parseEnterpriseLoginDeepLink(link)).toThrow()
+  })
+
   it.each(['http://127.0.0.1:17860', 'http://[::1]:17860'])('allows literal loopback HTTP without a development opt-in: %s', (base) => {
     expect(normalizeEnterpriseServerUrl(base, { allowInsecureLoopback: false })).toBe(base)
     expect(isInsecurePrivateHttpOrigin(base)).toBe(false)

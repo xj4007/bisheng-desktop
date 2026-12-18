@@ -1348,11 +1348,19 @@ window.__ModuleLoader__.load({
         setBusy(true)
         clearFailure()
         try {
-          const inspected = {
-            ...(await api('/api/enterprise.deep-link.inspect', { url })),
-            fromDeepLink: true
-          }
+          const result = await api('/api/enterprise.deep-link.inspect', { url })
+          const identityTicket = typeof result?.identityTicket === 'string' ? result.identityTicket : ''
+          const inspected = { ...result, fromDeepLink: true }
+          delete inspected.identityTicket
           const current = stateRef.current
+          if (
+            current?.base === inspected.base
+            && current.phase === 'authorizing'
+            && identityTicket
+          ) {
+            applyAccountState(await api('/api/enterprise.login.manual', { identityTicket }))
+            return
+          }
           if (
             current?.base === inspected.base
             && (current.phase === 'authorizing' || current.connected === true)
@@ -1363,7 +1371,7 @@ window.__ModuleLoader__.load({
         } finally {
           if (lifetime.current.alive) setBusy(false)
         }
-      }, [])
+      }, [applyAccountState])
 
       useEffect(() => {
         const current = lifetime.current

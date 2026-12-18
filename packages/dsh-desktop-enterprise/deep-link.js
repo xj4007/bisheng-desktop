@@ -90,13 +90,33 @@ export function parseEnterpriseLoginDeepLink(value, options = {}) {
     throw new Error('The enterprise login link has an unsupported destination.')
   }
   const entries = [...url.searchParams.entries()]
-  if (entries.length !== 1 || entries[0][0] !== 'server') {
-    throw new Error('The enterprise login link must contain only one server parameter.')
+  let serverUrl
+  let identityTicket
+  for (const [key, value] of entries) {
+    if (key === 'server') {
+      if (serverUrl !== undefined) throw new Error('The enterprise login link must contain only one server parameter.')
+      serverUrl = value
+    } else if (key === 'identity_ticket') {
+      if (identityTicket !== undefined || !/^[A-Za-z0-9_-]{43}$/u.test(value)) {
+        throw new Error('The enterprise login link has an invalid identity ticket.')
+      }
+      identityTicket = value
+    } else {
+      throw new Error('The enterprise login link contains an unsupported parameter.')
+    }
   }
-  const serverUrl = normalizeEnterpriseServerUrl(entries[0][1], options)
+  if (serverUrl === undefined) {
+    throw new Error('The enterprise login link must contain one server parameter.')
+  }
+  const normalizedServerUrl = normalizeEnterpriseServerUrl(serverUrl, options)
   const canonical = new URL(`${url.protocol}//login`)
-  canonical.searchParams.set('server', serverUrl)
-  return { url: canonical.toString(), serverUrl }
+  canonical.searchParams.set('server', normalizedServerUrl)
+  if (identityTicket !== undefined) canonical.searchParams.set('identity_ticket', identityTicket)
+  return {
+    url: canonical.toString(),
+    serverUrl: normalizedServerUrl,
+    ...(identityTicket !== undefined ? { identityTicket } : {})
+  }
 }
 
 export function enterpriseLoginDeepLinkFromArgv(argv, options = {}) {
