@@ -1,9 +1,10 @@
 export const ENTERPRISE_LOGIN_PROTOCOL = 'sanyunbuddy'
 export const ENTERPRISE_LOGIN_DEV_PROTOCOL = 'sanyunbuddy-dev'
+const LEGACY_ENTERPRISE_LOGIN_PROTOCOLS = ['bisheng', 'bisheng-dev']
 
 function acceptedProtocols(options = {}) {
   const protocols = options.protocols
-  if (protocols === undefined) return [ENTERPRISE_LOGIN_PROTOCOL, ENTERPRISE_LOGIN_DEV_PROTOCOL]
+  if (protocols === undefined) return [ENTERPRISE_LOGIN_PROTOCOL, ENTERPRISE_LOGIN_DEV_PROTOCOL, ...LEGACY_ENTERPRISE_LOGIN_PROTOCOLS]
   if (!Array.isArray(protocols) || protocols.length === 0 || protocols.some(value => typeof value !== 'string' || !/^[a-z][a-z0-9+.-]{1,62}$/.test(value))) {
     throw new Error('The enterprise login protocol configuration is invalid.')
   }
