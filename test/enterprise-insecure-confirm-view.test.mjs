@@ -92,10 +92,24 @@ async function mountEnterprise(initial, hooks = {}) {
       account = idleAccount()
       return { ok: true, json: async () => snapshot() }
     }
+    if (path === '/api/enterprise.login.manual') {
+      account = connectedAccount()
+      return { ok: true, json: async () => snapshot() }
+    }
     if (path === '/api/enterprise.base.inspect' || path === '/api/enterprise.deep-link.inspect') {
       const value = body.base ?? new URL(body.url).searchParams.get('server')
       const base = normalizeEnterpriseServerUrl(value, { allowInsecurePrivateHttp: true })
-      return { ok: true, json: async () => ({ base, insecurePrivateHttp: isInsecurePrivateHttpOrigin(base) }) }
+      const identityTicket = path === '/api/enterprise.deep-link.inspect'
+        ? new URL(body.url).searchParams.get('identity_ticket')
+        : null
+      return {
+        ok: true,
+        json: async () => ({
+          base,
+          insecurePrivateHttp: isInsecurePrivateHttpOrigin(base),
+          ...(identityTicket ? { identityTicket } : {})
+        })
+      }
     }
     if (path === '/api/enterprise.registration') {
       if (hooks.registrationError) throw new Error('Registration check failed')
@@ -232,6 +246,22 @@ it('ignores a same-origin login link while browser sign-in is already in progres
   expect(requests.some(item => item.path === '/api/enterprise.deep-link.inspect')).toBe(true)
   expect(text()).not.toContain('确认为可信来源')
   expect(text()).not.toContain('确认平台')
+})
+
+it('completes browser sign-in from the one-time ticket in the returned login link', async () => {
+  const { text, requests, deliverLoginLink } = await mountEnterprise({
+    ...idleAccount(),
+    phase: 'authorizing',
+    loginExpiresAt: new Date(Date.now() + 60_000).toISOString()
+  })
+  const ticket = 'a'.repeat(43)
+
+  await deliverLoginLink(`${LOGIN_LINK}&identity_ticket=${ticket}`)
+  expect(requests.find(item => item.path === '/api/enterprise.login.manual')?.body).toEqual({
+    identityTicket: ticket
+  })
+  expect(text()).toContain('退出登录')
+  expect(text()).not.toContain('确认为可信来源')
 })
 
 it('shows a pending spinner without blocking the one-time code', async () => {
