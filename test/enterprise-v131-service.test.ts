@@ -5,6 +5,7 @@ import type { ServerResponse } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEnterpriseFetch, type EnterpriseFetch } from '../packages/dsh-desktop-enterprise/desktop/platform-fetch'
 import { EnterpriseService, type EnterpriseServiceNote, type EnterpriseServiceOptions } from '../packages/dsh-desktop-enterprise/desktop/enterprise-service'
+import { startEnterpriseCredentialBroker } from '../packages/dsh-desktop-enterprise/desktop/credential-broker'
 import { startLoginCallbackServer } from '../packages/dsh-desktop-enterprise/desktop/login-callback-server'
 import {
   ENTERPRISE_VAULT_FILENAME,
@@ -40,7 +41,6 @@ async function createService(
     ...options,
     vault,
     fetchImpl,
-    cloudRoot: join(directory, 'cloud-projects'),
     allowInsecureLoopback: true,
     note: (entry) => { notes.push(entry.event); entries.push(entry) }
   })
@@ -69,58 +69,6 @@ async function completeBrowserLogin(origin: string, authorizationUrl: string) {
   expect(await fetch(callback).then((response) => response.status)).toBe(200)
 }
 
-it('reads the cloud protocol from the currently signed-in enterprise and stops after logout', async () => {
-  const first = createMockEnterpriseServer({ port: 0 })
-  const second = createMockEnterpriseServer({ port: 0 })
-  const firstOrigin = await first.listen()
-  const secondOrigin = await second.listen()
-  cleanups.push(() => first.close(), () => second.close())
-  const guideRequests: string[] = []
-  const { service } = await createService(createEnterpriseFetch(async (input, init) => {
-    if (new URL(input).pathname === '/api/v1/dev-toolkit/workbench-guide.md') {
-      expect(new Headers(init?.headers).get('authorization')).toMatch(/^Bearer .+/u)
-      guideRequests.push(input)
-      return new Response('# Enterprise protocol\n', { headers: { 'content-type': 'text/markdown' } })
-    }
-    return fetch(input, init)
-  }))
-  for (const origin of [firstOrigin, secondOrigin]) {
-    await completeBrowserLogin(origin, (await service.startLogin(origin)).authorizationUrl)
-    await waitFor(() => service.snapshot().connected)
-    const result = await service.cloudRequest({ operation: 'guide' })
-    expect(result).toMatchObject({ guideUrl: `${origin}/api/v1/dev-toolkit/workbench-guide.md` })
-  }
-  expect(guideRequests).toEqual([
-    `${firstOrigin}/api/v1/dev-toolkit/workbench-guide.md`,
-    `${secondOrigin}/api/v1/dev-toolkit/workbench-guide.md`
-  ])
-  await service.logout()
-  await expect(service.cloudRequest({ operation: 'guide' })).rejects.toThrow()
-  expect(guideRequests).toHaveLength(2)
-})
-
-it('discards an old enterprise protocol response when the account changes during the request', async () => {
-  const first = createMockEnterpriseServer({ port: 0 })
-  const second = createMockEnterpriseServer({ port: 0 })
-  const firstOrigin = await first.listen()
-  const secondOrigin = await second.listen()
-  cleanups.push(() => first.close(), () => second.close())
-  let finishGuide: ((response: Response) => void) | undefined
-  const { service } = await createService(createEnterpriseFetch(async (input, init) => {
-    if (input === `${firstOrigin}/api/v1/dev-toolkit/workbench-guide.md`) {
-      return new Promise<Response>(resolve => { finishGuide = resolve })
-    }
-    return fetch(input, init)
-  }))
-  await completeBrowserLogin(firstOrigin, (await service.startLogin(firstOrigin)).authorizationUrl)
-  await waitFor(() => service.snapshot().connected)
-  const pending = expect(service.cloudRequest({ operation: 'guide' })).rejects.toThrow('Enterprise account changed.')
-  await waitFor(() => finishGuide !== undefined)
-  await service.startLogin(secondOrigin)
-  finishGuide?.(new Response('# Old enterprise protocol', { headers: { 'content-type': 'text/markdown' } }))
-  await pending
-})
-
 async function waitFor(predicate: () => boolean, timeoutMs = 5_000): Promise<void> {
   const started = Date.now()
   // Check readiness before the deadline so a delayed timer cannot discard it.
@@ -130,18 +78,62 @@ async function waitFor(predicate: () => boolean, timeoutMs = 5_000): Promise<voi
   }
 }
 
+it('reads only the signed-in user audit mode through the broker without leaking fields or disrupting chat', async () => {
+  const platform = createMockEnterpriseServer({ port: 0 })
+  const origin = await platform.listen()
+  cleanups.push(() => platform.close())
+  let status = 200
+  let mode = 'CONTENT'
+  const requests: Array<{ path: string, method?: string, authenticated: boolean }> = []
+  const { service } = await createService(createEnterpriseFetch(async (input, init) => {
+    const url = new URL(input)
+    if (url.pathname === '/api/v1/dsh/model-audit/policy') {
+      requests.push({ path: url.pathname + url.search, method: init?.method,
+        authenticated: new Headers(init?.headers).get('authorization')?.startsWith('Bearer ') === true })
+      return Response.json({ effective_mode: mode, private_field: 'not-for-renderer' }, { status })
+    }
+    return fetch(input, init)
+  }))
+  const broker = await startEnterpriseCredentialBroker(service, { allowInsecureLoopback: true })
+  cleanups.push(() => broker.stop())
+  const url = broker.url + '/v1/audit/policy'
+  const read = () => fetch(url, { headers: { authorization: 'Bearer ' + broker.capability } })
+  expect((await fetch(url)).status).toBe(401)
+  expect(await (await read()).json()).toEqual({ connected: false })
+  expect(requests).toHaveLength(0)
+  await completeBrowserLogin(origin, (await service.startLogin(origin)).authorizationUrl)
+  await waitFor(() => service.snapshot().modelsAvailable)
+  const connectionKey = service.snapshot().connectionKey
+  for (mode of ['CONTENT', 'METADATA', 'OFF']) {
+    expect(await (await read()).json()).toEqual({ connected: true, connectionKey, effective_mode: mode })
+  }
+  expect(requests).toHaveLength(3)
+  expect(requests[0]).toEqual({ path: '/api/v1/dsh/model-audit/policy', method: 'GET', authenticated: true })
+  mode = 'INHERIT'
+  expect((await read()).status).toBe(503)
+  status = 500
+  expect((await read()).status).toBe(503)
+  for (status of [404, 405]) {
+    expect(await (await read()).json()).toEqual({ connected: true, connectionKey, unsupported: true })
+  }
+  expect(service.snapshot().modelsAvailable).toBe(true)
+})
+
 it('records first-chunk timeout with response metadata and no payload', async () => {
   const { service } = await createService()
   const report = vi.fn()
   const caller = new AbortController()
   const upstream = new Response(new ReadableStream({}), { headers: { 'content-type': 'text/event-stream', 'x-request-id': 'request-123' } })
-  const response = { headersSent: false, writableEnded: false, writeHead: vi.fn(), destroy: vi.fn(), end: vi.fn() } as unknown as ServerResponse
+  const response = { headersSent: false, writableEnded: false, writeHead: vi.fn(), flushHeaders: vi.fn(), destroy: vi.fn(), end: vi.fn() } as unknown as ServerResponse
   vi.useFakeTimers()
   try {
     const pending = service['pipeSse'](upstream, response, caller.signal, true, report, caller.signal)
     await vi.advanceTimersByTimeAsync(300_000)
-    expect(report).toHaveBeenCalledWith('chat_timeout', { code: 'first_chunk', timeoutMs: 300_000, requestId: 'request-123', status: 200, bytes: 0 })
-    expect(response.destroy).toHaveBeenCalledOnce()
+    expect(report).toHaveBeenCalledWith('chat_timeout', expect.objectContaining({ phase: 'first_chunk', code: 'first_chunk', timeoutMs: 300_000, requestId: 'request-123', status: 200, bytes: 0, errorEventWritten: true }))
+    expect(response.end).toHaveBeenCalledWith(expect.stringContaining('event: error'))
+    expect(response.destroy).not.toHaveBeenCalled()
+    expect(response.end).toHaveBeenCalledWith(expect.stringContaining('upstream_timeout'))
+    expect(response.end).toHaveBeenCalledWith(expect.stringContaining('request-123'))
     caller.abort()
     await pending
   } finally {
@@ -168,12 +160,13 @@ it('logs the same client request ID sent to the backend when a caller aborts bef
   const model = service.snapshot().models[0]!.id
   const caller = new AbortController()
   const response = {} as ServerResponse
-  const pending = service.proxyChat({ request: { model, messages: [], stream: true, stream_options: { include_usage: true } }, attribution: { 'x-dsh-conversation-id': 'conversation-123', 'x-dsh-request-purpose': 'chat' } }, response, caller.signal)
+  const clientId = '11111111-1111-4111-8111-111111111111'
+  const pending = service.proxyChat({ request: { model, messages: [], stream: true, stream_options: { include_usage: true } }, attribution: { 'x-dsh-conversation-id': 'conversation-123', 'x-dsh-request-purpose': 'chat' } }, response, caller.signal, clientId)
   const result = expect(pending).rejects.toThrow()
   await waitFor(() => sentId !== '')
   caller.abort()
   await result
-  expect(sentId).toMatch(/^[a-f0-9-]{36}$/)
+  expect(sentId).toBe(clientId)
   expect(entries).toContainEqual(expect.objectContaining({ event: 'chat_caller_aborted', code: 'response_headers', clientRequestId: sentId, conversationId: 'conversation-123', purpose: 'chat' }))
 })
 
@@ -948,6 +941,7 @@ describe('enterprise mobile access authorization', () => {
     expect(session?.session_expires_at).toBeTruthy()
     const validNow = now
     now = Date.parse(session?.session_expires_at ?? '') + 1
+    expect(service.authState().connected).toBe(false)
     expect(service.readMobileAccessAccount()).toEqual({})
     const expiredEvents: Array<ReturnType<EnterpriseService['readMobileAccessAccount']>> = []
     const unsubscribeExpired = service.subscribeMobileAccessAccount(value => { expiredEvents.push(value) })
@@ -988,6 +982,8 @@ describe('enterprise market credential boundary', () => {
     expect(state).toMatchObject({ connected: true, enterpriseId: expect.any(String), userId: expect.any(String) })
     const before = (await vault.read()).session
     now = Date.parse(before?.access_expires_at ?? '') + 1
+    expect(service.authState().connected).toBe(true)
+    expect(service.snapshot().connected).toBe(true)
     const response = await service.authRequest(plugin, { path: '/business/action?private=query', method: 'POST', body: 'business', sessionVersion: state.sessionVersion }, new AbortController().signal)
     expect(response.status).toBe(401)
     expect(await response.json()).toEqual({ denied: true })

@@ -70,3 +70,14 @@ export async function enterpriseLoginFromArgv(argv: readonly string[]) {
     allowInsecurePrivateHttp: true
   })
 }
+
+/** F009 D1: `bisheng://workbench/{try,publish,status,apply}?path=…` under the same product scheme. */
+export async function parseWorkbenchLink(value: string) {
+  const { parseWorkbenchDeepLink } = await import('dsh-desktop-enterprise/deep-link')
+  return parseWorkbenchDeepLink(value, { protocols: [enterpriseLoginProtocol(), ...LEGACY_ENTERPRISE_LOGIN_PROTOCOLS] })
+}
+
+export async function workbenchLinkFromArgv(argv: readonly string[]) {
+  const { workbenchDeepLinkFromArgv } = await import('dsh-desktop-enterprise/deep-link')
+  return workbenchDeepLinkFromArgv(argv, { protocols: [enterpriseLoginProtocol(), ...LEGACY_ENTERPRISE_LOGIN_PROTOCOLS] })
+}

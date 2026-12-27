@@ -10,7 +10,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { registerEnterpriseLoginProtocol } from '../packages/dsh-desktop-enterprise/desktop/login-link'
+import { parseWorkbenchLink, registerEnterpriseLoginProtocol, workbenchLinkFromArgv } from '../packages/dsh-desktop-enterprise/desktop/login-link'
 
 describe('enterprise login protocol registration', () => {
   beforeEach(() => {
@@ -36,5 +36,17 @@ describe('enterprise login protocol registration', () => {
       'bisheng-dev'
     ])
     expect(mock.setAsDefaultProtocolClient).toHaveBeenCalledWith('bisheng', process.execPath, [expect.any(String)])
+  })
+})
+
+describe('workbench deep links', () => {
+  beforeEach(() => {
+    mock.isPackaged = true
+  })
+
+  it('accepts the current and the legacy schemes', async () => {
+    await expect(parseWorkbenchLink('sanyunbuddy://workbench/try?path=%2Fp')).resolves.toMatchObject({ action: 'try', path: '/p' })
+    await expect(parseWorkbenchLink('bisheng://workbench/try?path=%2Fp')).resolves.toMatchObject({ action: 'try', path: '/p' })
+    await expect(workbenchLinkFromArgv(['app', 'bisheng://workbench/publish?path=%2Fp'])).resolves.toMatchObject({ action: 'publish' })
   })
 })

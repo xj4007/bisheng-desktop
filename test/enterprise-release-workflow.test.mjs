@@ -148,7 +148,7 @@ describe('private desktop release YAML contracts', () => {
           const paths = interpolate(upload.with.path, context({ matrix: { arch } })).trim().split('\n')
           expect(paths).toEqual([...inventory.assets.slice(0, platform === 'win' && channel === 'release' ? 1 : undefined),
             ...(platform === 'win' && channel === 'release' ? ['dist/win-unpacked.tar.gz', ...inventory.assets.slice(1)] : []),
-            ...(platform === 'mac' && channel === 'release' ? [`dist/bisheng-mac-${arch}.runtime.json`] : [])])
+            ...(platform === 'mac' && channel === 'release' ? [`dist/sanyunbuddy-mac-${arch}.runtime.json`] : [])])
           expect(upload.with['if-no-files-found']).toBe('error')
           const verification = named(job, 'Verify all desktop build outputs')
           const ctx = context({ matrix: { arch } })

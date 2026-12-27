@@ -12,6 +12,7 @@ async function loadPreload(url = 'dsh-app://app/', safeMode = false) {
   process.argv = originalArgv.filter(arg => arg !== '--dsh-desktop-safe-mode')
   if (safeMode) process.argv.push('--dsh-desktop-safe-mode')
   vi.stubGlobal('location', new URL(url))
+  vi.stubGlobal('document', { addEventListener() {}, querySelector() { return null } })
   vi.doMock('electron', () => ({
     contextBridge: { exposeInMainWorld: (name, bridge) => { if (exposed.has(name)) throw new Error('duplicate bridge'); exposed.set(name, bridge) } },
     ipcRenderer: ipc
@@ -60,6 +61,7 @@ describe('enterprise desktop preload bridge', () => {
   it('maps each named chat method to its IPC channel and argument order', async () => {
     const { chat, enterprise } = await loadPreload()
     const rows = [
+      ['prepareSettings', 'prepare-settings', ['my-tasks']],
       ['focusSettings', 'focus-settings', []], ['present', 'present', [{ visible: true }]],
       ['capture', 'capture', []], ['state', 'state', []], ['retry', 'retry', []], ['usage', 'usage', []],
       ['history', 'history', [2]], ['openPage', 'open-page', ['page']], ['open', 'open', ['conversation', 'project']],
@@ -76,12 +78,23 @@ describe('enterprise desktop preload bridge', () => {
     expect(invoke).toHaveBeenLastCalledWith('enterprise:settings-info')
   })
 
-  it('routes cloud backing capture through its named IPC and preserves failures', async () => {
-    const { enterprise } = await loadPreload()
-    await expect(enterprise.captureCloudWorkbench()).resolves.toEqual({ channel: 'enterprise-cloud:capture', args: [] })
-    expect(invoke).toHaveBeenLastCalledWith('enterprise-cloud:capture')
-    invoke.mockRejectedValueOnce(new Error('capture failed'))
-    await expect(enterprise.captureCloudWorkbench()).rejects.toThrow('capture failed')
+  it('delivers the empty project snapshot when loading completes and releases the listener', async () => {
+    const { chat } = await loadPreload()
+    const loading = { epoch: 1, phase: 'loading', connection: 'live', revision: '0', projects: [], assignments: {} }
+    const ready = { ...loading, phase: 'ready', revision: '1' }
+    invoke.mockResolvedValueOnce(loading)
+    await expect(chat.projectsState()).resolves.toEqual(loading)
+
+    const listener = vi.fn()
+    const dispose = chat.onProjectsChanged(listener)
+    ipc.emit('enterprise-chat:projects-changed', { sender: 'private-event' }, ready)
+    expect(listener).toHaveBeenCalledExactlyOnceWith(ready)
+
+    dispose()
+    expect(ipc.listenerCount('enterprise-chat:projects-changed')).toBe(0)
+    ipc.emit('enterprise-chat:projects-changed', {}, loading)
+    expect(listener).toHaveBeenCalledOnce()
+    expect(() => chat.onProjectsChanged(null)).toThrow('listener must be a function')
   })
 
   it('validates the three settings actions before invoking IPC and propagates rejected calls', async () => {

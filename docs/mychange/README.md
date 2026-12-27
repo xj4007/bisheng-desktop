@@ -14,6 +14,14 @@
 | `04-sanyun-main-ci.md` | CI：PR 目标为 sanyun-main 时触发边界门禁与核心检查 |
 | `03-web-import-actions.md` | 网页版数据导入页：操作按钮固定在卡片底部，内容区滚动 |
 | `05-windows-occlusion-freeze.md` | Windows 关闭 Chromium 原生遮挡跟踪，修复界面定格 |
+| `06-personal-account-desktop-login.md` | 个人账号桌面端登录入口与文案中性化 |
+| `07-personal-account-unconfigured-hint.md` | 个人账号：套餐未配置提示（桌面端） |
+| `08-personal-account-login-ux.md` | 个人账号：登录区平台地址只读（桌面端） |
+| `09-personal-account-login-protocol.md` | 个人账号：桌面端补齐旧登录协议注册 |
+| `10-personal-account-login-deeplink.md` | 个人账号：登录深链检查接受旧协议 |
+| `11-personal-account-login-return-ticket.md` | 个人账号：返回客户端深链携带一次性登录票据 |
+| `12-personal-account-login-slash.md` | 个人账号：兼容系统处理后的登录深链尾斜杠 |
+| `14-cloud-workbench-brand-adapt.md` | 适配上游 main：云端工作台等新功能的品牌、协议与门禁白名单适配 |
 
 ## 什么时候写
 

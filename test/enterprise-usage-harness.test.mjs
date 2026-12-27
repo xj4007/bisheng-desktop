@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createUsageHarness } from '../packages/dsh-desktop-enterprise/usage-harness.js'
 import { createUsageTelemetry } from '../packages/dsh-desktop-enterprise/usage-telemetry.js'
 import { Context } from '@deepseek-ai/cordis'
-import { SessionStore, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import { AgentLoop } from '@deepseek-ai/dsh-agent-loop'
@@ -153,7 +155,7 @@ describe('usage public Harness event adapter', () => {
     let report
     let handle
     try {
-      for (const plugin of [SessionStore, SessionProjectionRegistry, AgentRegistry, SystemPrompt, ToolRuntime, NativeToolRegistry, LlmRuntime, AgentLoop]) await ctx.plugin(plugin)
+      for (const plugin of [SessionStore, SessionProjectionRegistry, PersistedSessionDataService, AgentRegistry, SystemPrompt, ToolRuntime, NativeToolRegistry, LlmRuntime, AgentLoop]) await ctx.plugin(plugin)
       class FixtureModel extends LlmAdapter {
         async *stream() {
           yield { type: 'text-delta', index: 0, text: 'private model output' }
@@ -217,7 +219,7 @@ describe('usage public Harness event adapter', () => {
       })
       const routes = new Map()
       ctx.provide('connection', { fetch: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path) } } })
-      for (const dependency of [SessionStore, SessionProjectionRegistry, AgentRegistry, SystemPrompt, ToolRuntime, NativeToolRegistry, LlmRuntime, AgentLoop]) await ctx.plugin(dependency)
+      for (const dependency of [SessionStore, SessionProjectionRegistry, PersistedSessionDataService, AgentRegistry, SystemPrompt, ToolRuntime, NativeToolRegistry, LlmRuntime, AgentLoop]) await ctx.plugin(dependency)
       class OwnerModel extends LlmAdapter {
         async *stream() {
           yield { type: 'text-delta', index: 0, text: 'private model output' }
@@ -231,9 +233,13 @@ describe('usage public Harness event adapter', () => {
       handle = await ctx.agents.create({ sessionId: SessionId('e2e-real-web-owner'), agentOptions: { provider: 'third-party-owner-fixture', model: 'fixture' } })
       handle.agent.send(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'private owner input' }] }), 'next-turn', true)
       await handle.agent.whenIdle()
-      await vi.waitFor(() => expect(reports.flatMap(item => item.batch.events).filter(event => event.event_type === 'dsh_user_submission')).toHaveLength(1), { timeout: 3000 })
+      // Submission is queued at insert; model/driver spans close at turn end and can flush in the next 1s batch.
+      await vi.waitFor(() => {
+        const reported = reports.flatMap(item => item.batch.events)
+        expect(reported.filter(event => event.event_type === 'dsh_user_submission')).toHaveLength(1)
+        expect(reported.filter(event => event.event_type === 'dsh_agent_span').map(event => event.span_type)).toEqual(expect.arrayContaining(['model', 'driver']))
+      }, { timeout: 3000 })
       const events = reports.flatMap(item => item.batch.events)
-      expect(events.filter(event => event.event_type === 'dsh_agent_span').map(event => event.span_type)).toEqual(expect.arrayContaining(['model', 'driver']))
       expect(events.find(event => event.event_type === 'dsh_client_capture')).toMatchObject({ runtime: 'web' })
       expect(reports.every(item => item.bearer === 'Bearer fixture-original-desktop-access')).toBe(true)
       expect(events.find(event => event.event_type === 'dsh_user_submission')?.query_text).toBe('private owner input')

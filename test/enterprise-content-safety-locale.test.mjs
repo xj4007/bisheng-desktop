@@ -10,10 +10,13 @@ import { Loader } from '@deepseek-ai/cordis-plugin-loader'
 import * as connectionPlugin from '@deepseek-ai/dsh-client-connection'
 import * as tokenPlugin from '@deepseek-ai/dsh-host-authentication-token'
 import { CookieJar, JSDOM } from 'jsdom'
-import { SessionStore, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { AgentRegistry } from '@deepseek-ai/dsh-agent'
 import { AgentLoop } from '@deepseek-ai/dsh-agent-loop'
+import * as llmRetry from '@deepseek-ai/dsh-llm-retry'
 import { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { ToolRuntime } from '@deepseek-ai/dsh-tools'
@@ -51,7 +54,7 @@ async function close(server) {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
 }
 
-async function createFixture({ queueProtocol } = {}) {
+async function createFixture({ queueProtocol, timeoutOnce = false } = {}) {
   const home = await mkdtemp(join(tmpdir(), 'dsh-safety-locale-'))
   await mkdir(join(home, 'profile'))
   vi.stubEnv('DSH_HOME', home)
@@ -88,6 +91,12 @@ async function createFixture({ queueProtocol } = {}) {
     }
     if (request.url === '/v1/chat' || request.url === '/v1/responses') {
       received.push({ path: request.url, headers: request.headers, body: input })
+      if (timeoutOnce) {
+        response.setHeader('content-type', 'text/event-stream')
+        return response.end(received.length === 1
+          ? 'event: error\ndata: {"type":"error","error":{"code":"upstream_timeout","message":"Enterprise model response timed out."}}\n\n'
+          : safeFirstResponse(queueProtocol))
+      }
       if (queueProtocol && received.length === 1) {
         firstStarted()
         await firstGate
@@ -135,9 +144,10 @@ async function createFixture({ queueProtocol } = {}) {
   await context.plugin(connectionPlugin)
   await context.plugin(tokenPlugin)
   if (queueProtocol) {
-    for (const plugin of [SessionStore, SessionProjectionRegistry, AgentRegistry, SystemPrompt, ToolRuntime, NativeToolRegistry, LlmRuntime, AgentLoop]) {
+    for (const plugin of [SessionStore, SessionProjectionRegistry, PersistedSessionDataService, AgentRegistry, SystemPrompt, ToolRuntime, NativeToolRegistry, LlmRuntime, AgentLoop]) {
       await context.plugin(plugin)
     }
+    await context.plugin(llmRetry)
     context.on('session/event', (_session, event) => { if (event.type === 'turn/end') turnEnds.push(event.data) })
     context.on('agent/inbox/inserted', ({ message }) => {
       inboxMessages.push(message)
@@ -164,7 +174,7 @@ async function createFixture({ queueProtocol } = {}) {
     await context.plugin(TypertRegistry)
     await context.plugin(TypertGatewayService)
     context.provide('workspaceRegistry', { archivedSessionIds: [] })
-    await context.plugin(SessionController, { nativeOpen: false })
+    await context.plugin(SessionController)
     context.connection.fetch.register({
       path: '/api/synthetic-queued-content-safety', methods: ['POST'], requestBody: 'buffered',
       fetch: async request => {
@@ -412,6 +422,19 @@ describe('enterprise content-safety current-locale entry', () => {
 
 // Coverage AC: AC-03, AC-30, AC-31, AC-56.
 describe('queued current-locale through the public SessionController and Agent', () => {
+  it.each(['CHAT', 'RESPONSES'])('%s recovers an SSE timeout in the same turn', async protocol => {
+    await fixture.dispose()
+    fixture = await createFixture({ queueProtocol: protocol, timeoutOnce: true })
+    const renderer = await fixture.createRenderer()
+    expect((await fixture.enqueue(renderer.cookie(), 'retry-timeout')).accepted).toBe(true)
+    await fixture.whenIdle()
+    expect(fixture.received).toHaveLength(2)
+    const traces = fixture.received.map(entry => entry.body.attribution['x-trace-id'])
+    expect(traces.every(Boolean)).toBe(true)
+    expect(new Set(traces).size).toBe(2)
+    expect(fixture.turnEnds.map(end => end.reason.kind)).toEqual(['completed'])
+  })
+
   it.each(['CHAT', 'RESPONSES'].flatMap(protocol => ['blocked', 'unavailable'].map(scenario => [protocol, scenario])))
     ('%s captures the later ja request for %s instead of its older active driver locale', async (protocol, scenario) => {
       await fixture.dispose()

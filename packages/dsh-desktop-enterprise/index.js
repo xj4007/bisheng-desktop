@@ -1,10 +1,7 @@
+import { brokerChat } from './model-transport.js'
 import { parseDisplayProfile } from './display-profile.js'
 import { enterpriseProductName } from './product-name.js'
 import { createAuditFeedbackSync } from './audit-feedback.js'
-import { registerCloudTools } from './cloud-tools.js'
-import { changeCloudMembership } from './cloud-membership.js'
-import { createCloudSessionStore } from './cloud-session-store.js'
-import { applyCloudBrowse, cloudLaunch } from './cloud-browse.js'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -19,15 +16,18 @@ import { applyEnterpriseSkills } from './work-skills.js'
 import { applyWorkResources } from './work-resources.js'
 import { applyEnterpriseSearchPolicy } from './search-policy.js'
 import { applyWorkCapabilities } from './work-capabilities.js'
-import { requestImageDimensions } from '@deepseek-ai/dsh-attachment'
+import { enterpriseImageRequestTarget } from './request-images.js'
 import { applyEnterpriseMarket } from './market.js'
 import { applyEnterpriseWorkbenchMarket } from './workbench-market.js'
 import { applyWorkbenchFavorites } from './workbench-favorites.js'
 import { applyEnterpriseWorkbenchAccess } from './workbench-access.js'
 import { applyEnterpriseWorkbenchInstall } from './workbench-install.js'
 import { readScreenshotResponse } from './workbench-screenshots.js'
-import { applyEnterpriseAuth, createEnterpriseAuthTransport, EnterpriseAuthError } from './enterprise-auth.js'
+import { applyEnterpriseAuth, createEnterpriseAuthTransport, createWorkbenchCloudTransport, EnterpriseAuthError } from './enterprise-auth.js'
 import { createWebEnterpriseAuth } from './web-auth.js'
+import { applyWorkbenchCloud, configureDevPackageStore } from './workbench-cloud.js'
+import { installDevelopmentPackage, registerCloudPublishTool, replaceDevelopmentWithEnterprise } from './cloud-publish-tools.js'
+import { installEnterpriseWorkbench } from './workbench-install.js'
 import {
   API_PATHS,
   CLIENT_ID,
@@ -35,13 +35,14 @@ import {
   createPkceTransaction,
   parseAuthorization,
   parseConfig,
-  parseModelsResponseLenient,
+  parseModelCatalog,
   parseThirdPartyPolicy,
   parseToken,
   parseUsageLenient,
   unavailableUsage
 } from './contract.js'
 import { createAuditTitleSync } from './audit-title.js'
+import { createEnterpriseDefaultModel, DEFAULT_MODEL_CONFLICT, DEFAULT_MODEL_PATH, acceptsDefaultModel, parseDefaultModelCommand, parseDefaultModelResponse, parseDefaultModelState } from './default-model.js'
 import { createUsageTelemetry, createUsageHttpSender } from './usage-telemetry.js'
 import {
   isInsecurePrivateHttpOrigin,
@@ -63,6 +64,7 @@ export const LEGACY_BISHENG_PROVIDER_ROUTE = 'bisheng-enterprise'
 
 const LOCAL_PATHS = Object.freeze({
   state: '/api/enterprise.state',
+  auditPolicy: '/api/enterprise.audit.policy',
   refreshProfile: '/api/enterprise.profile.refresh',
   inspectBase: '/api/enterprise.base.inspect',
   registration: '/api/enterprise.registration',
@@ -72,9 +74,11 @@ const LOCAL_PATHS = Object.freeze({
   confirmDeepLink: '/api/enterprise.deep-link.confirm',
   refresh: '/api/enterprise.refresh',
   refreshModels: '/api/enterprise.models.refresh',
+  reselectModel: '/api/enterprise.model.reselected',
   logout: '/api/enterprise.logout',
   chatHistory: '/api/enterprise.chat.history',
-  chatDelete: '/api/enterprise.chat.delete'
+  chatDelete: '/api/enterprise.chat.delete',
+  defaultModel: '/api/enterprise.default-model'
 })
 
 const MAX_JSON_BYTES = 64 * 1024
@@ -213,28 +217,6 @@ function unavailable() {
   throw Object.assign(new Error('Enterprise login is not available yet.'), { status: 503 })
 }
 
-async function brokerChat(broker, body, signal, attribution, connectionKey) {
-  if (!broker) unavailable()
-  let response
-  try {
-    response = await fetch(new URL(connectionKey === undefined ? '/v1/chat' : '/v1/responses', `${broker.origin}/`), {
-      method: 'POST',
-      redirect: 'error',
-      signal,
-      headers: {
-        authorization: `Bearer ${broker.capability}`,
-        'content-type': 'application/json'
-      },
-      body: JSON.stringify({ request: body, attribution, ...(connectionKey === undefined ? {} : { connectionKey }) })
-    })
-  } catch (error) {
-    if (signal?.aborted) throw error
-    console.warn('[enterprise] broker model request failed', error)
-    unavailable()
-  }
-  return response
-}
-
 async function requestBrokerJson(broker, path, body, signal) {
   if (!broker) unavailable()
   let response
@@ -359,7 +341,18 @@ export function apply(ctx, config) {
     connectionKey: ''
   }
   let sessionAuth = broker ? null : loadSessionFromDisk()
+  // Own the entire Web sign-in, including setup. Keep credentials and the last committed account
+  // together until the replacement has fetched its catalog and finished asynchronous cleanup.
   let sessionPending = null
+  let refreshPromise = null
+  const cancelPendingLogin = () => {
+    clearTimeout(sessionPending?.expiryTimer)
+    sessionPending?.callbackServer?.close?.()
+    sessionPending = null
+  }
+  // Web login generation: +1 when a sign-in starts and when signing out. Default model saves carry
+  // the generation of the state the settings page rendered and run only if it is still current.
+  let loginGeneration = 0
   let account = sessionAuth && !broker
     ? {
         connected: true,
@@ -383,43 +376,164 @@ export function apply(ctx, config) {
   let ingestLlmState = () => undefined
   let usageTelemetry
   let refreshUsageConnection = () => undefined
+  const defaultModel = createEnterpriseDefaultModel({
+    storePath: join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'enterprise-default-model.json'),
+    ...(typeof ctx.llm?.isModelInCatalog === 'function' ? { isModelInCatalog: (provider, model) => ctx.llm.isModelInCatalog(provider, model) } : {}),
+    warn: (reason, error) => console.warn('[enterprise-default-model]', reason, errorMessage(error))
+  })
+  // Bumped by every Web-mode save; a catalog read started before it keeps the saved default.
+  let defaultModelGeneration = 0
+  // The catalog and the conflict GET both carry the unversioned company default.
+  let defaultModelReadSeq = 0
+  let defaultModelAppliedSeq = 0
+  // Web-mode default model requests in flight; cancelled by sign-in, sign-out and unload.
+  const defaultModelRequests = new Set()
+  // One save queue per login generation: a stuck save of a previous login never delays the next.
+  let defaultModelSaves = { generation: -1, tail: Promise.resolve() }
+  const cancelDefaultModelRequests = () => {
+    for (const controller of defaultModelRequests) controller.abort()
+    defaultModelRequests.clear()
+  }
+  /** Who a Web-mode request speaks for: the login (connectionKey + session) and its platform account. */
+  const webOwner = () => sessionAuth && account.connected
+    ? JSON.stringify([account.connectionKey, sessionAuth.tokens?.session_id, sessionAuth.base, sessionAuth.user?.id, sessionAuth.tenant?.id, account.base, account.user?.id, account.tenant?.id])
+    : ''
+  const restorePendingAccount = (pending) => {
+    if (sessionPending !== pending) return
+    cancelPendingLogin()
+    account = { ...pending.previousAccount, revision: account.revision + 1 }
+    ingestEnterpriseState(account)
+  }
+  const expirePendingLogin = () => {
+    if (sessionPending?.expiresAt && Date.now() >= sessionPending.expiresAt) {
+      restorePendingAccount(sessionPending)
+    }
+  }
+  const withDefaultModelView = async (state) => {
+    if (!broker && sessionPending) return account
+    await defaultModel.prepareView()
+    if (!broker && state.revision !== account.revision) state = account
+    if (state.revision < ingestedRevision) return state
+    const view = defaultModel.view()
+    // Web: the login generation a save from this state must carry (desktop sends defaultModelEpoch).
+    const generation = broker || !state?.defaultModel ? {} : { defaultModelEpoch: loginGeneration }
+    return view ? { ...state, ...generation, defaultModelView: view } : { ...state, ...generation }
+  }
+  // Revisions keep increasing across logins: a late snapshot reaches no consumer (default model,
+  // LLM adapter, telemetry) once a newer one was ingested.
+  let ingestedRevision = -1
+  const ingestDefaultModelState = (state) => {
+    if (Number.isSafeInteger(state?.revision)) {
+      if (state.revision < ingestedRevision) return false
+      ingestedRevision = state.revision
+    }
+    defaultModel.ingest(broker ? state : { ...state, defaultModelEpoch: loginGeneration })
+    return true
+  }
   const ingestEnterpriseState = (state) => {
+    if (!ingestDefaultModelState(state)) return
     ingestLlmState(state)
     usageTelemetry?.ingest(state)
     refreshUsageConnection(state)
   }
 
-  const fetchSessionData = async (base, accessToken) => {
-    let models = []
-    let modelsUnconfigured = false
-    let usage = unavailableUsage()
+  // Platform config per address and login generation, shared by the usage and default-model
+  // capability checks. A supported answer is kept until a reply lacks default_model (then re-read);
+  // an unsupported one for ten minutes, so a server upgraded meanwhile is noticed.
+  const platformConfigs = new Map()
+  const readPlatformConfig = (base) => {
+    const key = `${loginGeneration}|${base}`
+    const cached = platformConfigs.get(key)
+    if (cached && (cached.supported !== false || Date.now() - cached.at < 600_000)) return cached.promise
+    const entry = { at: Date.now(), supported: undefined, promise: undefined }
+    entry.promise = (async () => {
+      try {
+        const response = await fetch(`${base}${API_PATHS.config}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5_000), redirect: 'error', cache: 'no-store' })
+        if (!response.ok) { await response.body?.cancel(); throw new Error(`Platform config unavailable (${response.status}).`) }
+        const config = parseConfig(await response.json())
+        entry.supported = config.enabled && config.default_model?.version === 1
+        return config
+      } catch (error) {
+        if (platformConfigs.get(key) === entry) platformConfigs.delete(key)
+        throw error
+      }
+    })()
+    platformConfigs.set(key, entry)
+    return entry.promise
+  }
+  // The last capability answer per login generation and address (the sign-in's own config
+  // included): a failed re-read keeps it, only a config that says otherwise withdraws it. Only a
+  // newer request of the current generation may change it: a late reply of an earlier login cannot.
+  const capabilityAnswers = new Map()
+  const advanceLoginGeneration = () => {
+    cancelPendingLogin()
+    refreshPromise = null
+    platformConfigs.clear()
+    capabilityAnswers.clear()
+    return ++loginGeneration
+  }
+  let capabilityRequests = 0
+  const rememberCapability = (generation, base, seq, config) => {
+    const supported = config.enabled && config.default_model?.version === 1
+    const key = `${generation}|${base}`
+    if (generation !== loginGeneration || (capabilityAnswers.get(key)?.seq ?? -1) > seq) return supported
+    capabilityAnswers.set(key, { seq, supported })
+    return supported
+  }
+  const readDefaultModelCapability = async (base) => {
+    const generation = loginGeneration
+    const seq = ++capabilityRequests
     try {
-      const [modelsRes, usageRes] = await Promise.all([
-        fetch(`${base}${API_PATHS.models}`, {
-          headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' }
-        }),
-        fetch(`${base}${API_PATHS.usage}`, {
+      return rememberCapability(generation, base, seq, await readPlatformConfig(base))
+    } catch (error) {
+      // Optional capability: with no answer for this login, keep the previous "last model" behavior.
+      console.warn('[enterprise] default model capability unavailable', errorMessage(error))
+      return capabilityAnswers.get(`${generation}|${base}`)?.supported
+    }
+  }
+
+  const fetchSessionData = async (base, accessToken) => {
+    const generation = loginGeneration
+    // A failed usage request must not hide a successful model list, or vice versa.
+    const read = async (path) => {
+      try {
+        const response = await fetch(`${base}${path}`, {
+          signal: AbortSignal.timeout(15_000),
           headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' }
         })
-      ])
-      if (modelsRes.ok) {
-        const parsedModels = parseModelsResponseLenient(await modelsRes.json())
-        models = parsedModels.models
-        modelsUnconfigured = parsedModels.modelsUnconfigured
-      } else {
-        console.warn(`[enterprise] models request failed: ${modelsRes.status}`)
+        if (response.ok) return await response.json()
+        await response.body?.cancel()
+        console.warn('[enterprise] request failed', path, response.status)
+      } catch (error) {
+        console.warn('[enterprise] request failed', path, errorMessage(error))
       }
-      if (usageRes.ok) {
-        const usageJson = await usageRes.json()
-        console.log('[enterprise] usage response:', usageJson)
-        usage = parseUsageLenient(usageJson)
-      } else {
-        console.warn(`[enterprise] usage request failed: ${usageRes.status}`)
-      }
-    } catch (err) {
-      console.warn('[enterprise] failed to fetch models or usage', err)
+      return undefined
     }
-    return { models, modelsUnconfigured, usage }
+    const usagePromise = read(API_PATHS.usage).then(parseUsageLenient)
+    const [catalog, supported] = await Promise.all([
+      read(API_PATHS.models), readDefaultModelCapability(base)
+    ])
+    const models = parseModelCatalog(catalog)
+    const catalogLoaded = models !== undefined
+    const defaultModelState = supported && catalogLoaded ? parseDefaultModelState(catalog.default_model) : undefined
+    // Missing may be a server fallback or a withdrawn capability: ask the config again next time.
+    if (supported && catalogLoaded && !defaultModelState) platformConfigs.delete(`${generation}|${base}`)
+    // Include usage if already available. The first turn must never wait for an unrelated quota read.
+    const usage = await Promise.race([usagePromise, unavailableUsage()])
+    return { models: models ?? [], modelsUnconfigured: catalog !== null && typeof catalog === 'object' && catalog.models_unconfigured === true, catalogLoaded, usage, usagePromise, defaultModelState, defaultModelSupported: supported }
+  }
+  const publishSessionState = (state, usagePromise) => {
+    const login = loginGeneration
+    account = state
+    ingestEnterpriseState(state)
+    // Only fill this read's placeholder. Profile edits and model saves preserve it, a newer
+    // catalog refresh or another sign-in replaces it.
+    void usagePromise.then(usage => {
+      if (usage === state.usage || disposed || login !== loginGeneration || !account.connected ||
+          account.connectionKey !== state.connectionKey || account.usage !== state.usage) return
+      account = { ...account, usage, revision: account.revision + 1 }
+      ingestEnterpriseState(account)
+    })
   }
 
   let disposed = false
@@ -427,22 +541,41 @@ export function apply(ctx, config) {
   let tokenRefreshKey
   const sessionChanged = () => new EnterpriseAuthError('session_changed', 'Enterprise account changed.', 409)
   const refreshSessionTokens = async () => {
+    if (sessionPending) throw sessionChanged()
     if (!sessionAuth?.tokens?.refresh_token || !sessionAuth?.base) return
     const previous = sessionAuth
     const connectionKey = account.connectionKey
-    const assertCurrent = () => {
-      if (disposed || sessionAuth !== previous || account.connectionKey !== connectionKey) throw sessionChanged()
+    const generation = loginGeneration
+    // A renewal already sent may rotate the committed login's credentials while another login
+    // is pending. Preserve them for rollback without resuming any requests from the old page.
+    const committed = () => sessionPending?.previousAccount ?? account
+    const assertCommitted = () => {
+      if (disposed || sessionAuth !== previous || committed().connectionKey !== connectionKey) throw sessionChanged()
+    }
+    const waitForRefresh = async (promise) => {
+      await promise
+      if (disposed || sessionPending || loginGeneration !== generation || account.connectionKey !== connectionKey) throw sessionChanged()
+    }
+    const requireSignIn = error => {
+      const state = { ...committed(), connected: false, phase: 'reauthRequired', ...(error ? { error } : {}) }
+      if (sessionPending) {
+        sessionPending.previousAccount = state
+        return
+      }
+      account = state
+      webAuth?.invalidate()
+      ingestEnterpriseState(account)
     }
     const sameIdentity = value => value?.base === previous.base &&
       previous.user?.id && value.user?.id === previous.user.id &&
       previous.tenant?.id && value.tenant?.id === previous.tenant.id &&
       previous.tokens?.session_id && value.tokens?.session_id === previous.tokens.session_id
-    if (tokenRefreshPromise && tokenRefreshKey === connectionKey) return tokenRefreshPromise
+    if (tokenRefreshPromise && tokenRefreshKey === connectionKey) return waitForRefresh(tokenRefreshPromise)
     tokenRefreshKey = connectionKey
     const pending = (async () => {
       try {
         const disk = loadSessionFromDisk()
-        assertCurrent()
+        assertCommitted()
         if (sameIdentity(disk) && disk?.tokens?.refresh_token && disk.tokens.refresh_token !== previous.tokens.refresh_token && !accessNeedsRefresh(disk.tokens)) {
           sessionAuth = disk
           return
@@ -455,35 +588,24 @@ export function apply(ctx, config) {
             refresh_token: previous.tokens.refresh_token
           })
         })
-        assertCurrent()
+        assertCommitted()
         if (!res.ok) {
           const payload = await res.json().catch(() => ({}))
-          assertCurrent()
+          assertCommitted()
           console.warn('[enterprise] token refresh failed', { status: res.status })
           const reloaded = loadSessionFromDisk()
           if (sameIdentity(reloaded) && reloaded?.tokens?.refresh_token && reloaded.tokens.refresh_token !== previous.tokens.refresh_token && !accessNeedsRefresh(reloaded.tokens)) {
             sessionAuth = reloaded
             return
           }
-          if (res.status === 400 || res.status === 401 || res.status === 403) {
-            account = {
-              ...account,
-              connected: false,
-              phase: 'reauthRequired',
-              error: payload.error?.message || `Token refresh failed (${res.status}).`
-            }
-            webAuth?.invalidate()
-            ingestEnterpriseState(account)
-          }
           const credentialRejected = res.status === 400 || res.status === 401 || res.status === 403
+          if (credentialRejected) requireSignIn(payload.error?.message || `Token refresh failed (${res.status}).`)
           throw new EnterpriseAuthError(credentialRejected ? 'authorization_denied' : 'request_failed', 'Enterprise session refresh failed.', res.status)
         }
         const newTokens = parseToken(await res.json(), previous.base)
-        assertCurrent()
+        assertCommitted()
         if (newTokens.user.id !== previous.user?.id || newTokens.tenant.id !== previous.tenant?.id) {
-          webAuth?.invalidate()
-          account = { ...account, connected: false, phase: 'reauthRequired' }
-          ingestEnterpriseState(account)
+          requireSignIn()
           throw sessionChanged()
         }
         sessionAuth = {
@@ -500,12 +622,14 @@ export function apply(ctx, config) {
       }
     })()
     tokenRefreshPromise = pending
-    try { return await pending } finally {
+    try { return await waitForRefresh(pending) } finally {
       if (tokenRefreshPromise === pending) tokenRefreshPromise = null
     }
   }
 
   const ensureValidSessionAuth = async () => {
+    expirePendingLogin()
+    if (sessionPending) throw sessionChanged()
     if (!sessionAuth || disposed) return null
     const connectionKey = account.connectionKey
     const expiresAt = sessionAuth.tokens.session_expires_at
@@ -530,7 +654,11 @@ export function apply(ctx, config) {
     return sessionAuth
   }
   const webAuth = broker ? null : createWebEnterpriseAuth({ getAccount: () => account, getSessionAuth: ensureValidSessionAuth, refreshSession: refreshWebSession })
-  ctx.effect(() => () => { disposed = true; webAuth?.invalidate() }, 'dsh-desktop-enterprise: Web authorization')
+  ctx.effect(() => () => {
+    disposed = true
+    cancelPendingLogin()
+    webAuth?.invalidate()
+  }, 'dsh-desktop-enterprise: Web authorization')
 
   const enterpriseClient = new EnterpriseClient({
     getSessionAuth: ensureValidSessionAuth,
@@ -539,27 +667,47 @@ export function apply(ctx, config) {
     getBroker: () => broker
   })
 
-  let refreshPromise = null
   const refreshSessionState = async () => {
-    if (!sessionAuth) return account
+    expirePendingLogin()
+    if (disposed || !sessionAuth || sessionPending) return account
     if (refreshPromise) return refreshPromise
+    const login = loginGeneration
     refreshPromise = (async () => {
       try {
         await ensureValidSessionAuth()
-        if (!sessionAuth) return account
-        const { models, modelsUnconfigured, usage } = await fetchSessionData(sessionAuth.base, sessionAuth.tokens.access_token)
-        account = {
-          ...account,
-          models,
-          modelsAvailable: models.length > 0,
-          modelsUnconfigured,
-          usage,
-          revision: (account.revision || 0) + 1
+        if (disposed || !sessionAuth || login !== loginGeneration) return account
+        const owner = webOwner()
+        const generation = defaultModelGeneration
+        const seq = ++defaultModelReadSeq
+        const { models, modelsUnconfigured, catalogLoaded, usage, usagePromise, defaultModelState, defaultModelSupported } = await fetchSessionData(sessionAuth.base, sessionAuth.tokens.access_token)
+        // The login changed while reading (sign-out, re-login, another platform): drop the result.
+        if (disposed || !owner || webOwner() !== owner || login !== loginGeneration) return account
+        const { defaultModel: previousDefault, defaultModelSupported: previousSupport, ...rest } = account
+        // Only an explicit withdrawal overrides concurrent saves. An unavailable config or a
+        // missing field leaves the last confirmed setting alone.
+        const supported = defaultModelSupported ?? previousSupport
+        let nextDefault = previousDefault
+        if (!supported) {
+          nextDefault = undefined
+          if (previousSupport) cancelDefaultModelRequests()
+        } else if (defaultModelState && acceptsDefaultModel(defaultModelState, previousDefault, {
+          inOrder: seq > defaultModelAppliedSeq, savedSince: generation !== defaultModelGeneration
+        })) {
+          nextDefault = defaultModelState
+          defaultModelAppliedSeq = seq
         }
-        ingestEnterpriseState(account)
+        publishSessionState({
+          ...rest,
+          phase: catalogLoaded ? 'connected' : 'degraded',
+          ...(catalogLoaded ? { models, modelsAvailable: models.length > 0, modelsUnconfigured } : {}),
+          usage,
+          ...(nextDefault ? { defaultModel: nextDefault } : {}),
+          ...(supported ? { defaultModelSupported: true } : {}),
+          revision: (account.revision || 0) + 1
+        }, usagePromise)
         return account
       } finally {
-        refreshPromise = null
+        if (login === loginGeneration) refreshPromise = null
       }
     })()
     return refreshPromise
@@ -581,6 +729,8 @@ export function apply(ctx, config) {
     }
   }
   const readBrokerState = async () => {
+    if (!broker) expirePendingLogin()
+    if (!broker && sessionPending) return account
     if (!broker && sessionAuth && !account.modelsAvailable) {
       await refreshSessionState().catch(() => undefined)
     }
@@ -604,7 +754,7 @@ export function apply(ctx, config) {
       await refreshFallbackPolicy(state.connectionKey)
     }
     ingestEnterpriseState(state)
-    return { ...state, ...thirdPartyFlags(), ...(defaultBase ? { defaultBase } : {}) }
+    return withDefaultModelView({ ...state, ...thirdPartyFlags(), ...(defaultBase ? { defaultBase } : {}) })
   }
   const marketRequest = async (path, body, binary = false, screenshot = null) => {
     if (!broker) {
@@ -827,52 +977,84 @@ export function apply(ctx, config) {
     auth,
     authorizationAvailable: Boolean(broker || sessionAuth || process.env.DSH_WEB_RUNTIME === '1')
   })
-  for (const [name, type] of [['work-ui-client.js', 'text/javascript'], ['welcome-cases-client.js', 'text/javascript'], ['welcome-cases.json', 'application/json']]) {
+  for (const [name, type] of [['audit-indicator-client.js', 'text/javascript'], ['work-ui-client.js', 'text/javascript'], ['welcome-cases-client.js', 'text/javascript'], ['welcome-cases.json', 'application/json']]) {
     connection.fetch.register({ path: `/api/enterprise.workbenches/${name}`, methods: ['GET'], requestBody: 'buffered', fetch: () => new Response(readFileSync(new URL(`./${name}`, import.meta.url)), { headers: { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-cache' } }) })
   }
-  connection.fetch.register({ path: '/api/enterprise.workbenches/cloud-collection-client.js', methods: ['GET'], requestBody: 'buffered', fetch: () => new Response(readFileSync(new URL('./cloud-collection-client.js', import.meta.url)), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } }) })
+  connection.fetch.register({ path: '/api/enterprise.workbenches/workbench-favorites-client.js', methods: ['GET'], requestBody: 'buffered', fetch: () => new Response(readFileSync(new URL('./workbench-favorites-client.js', import.meta.url)), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } }) })
   connection.fetch.register({ path: '/api/enterprise.workbenches/workbench-card-client.js', methods: ['GET'], requestBody: 'buffered', fetch: () => new Response(readFileSync(new URL('./workbench-card-client.js', import.meta.url)), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } }) })
   connection.fetch.register({ path: '/api/enterprise.workbenches/workbench-counts-client.js', methods: ['GET'], requestBody: 'buffered', fetch: () => new Response(readFileSync(new URL('./workbench-counts-client.js', import.meta.url)), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } }) })
   connection.fetch.register({ path: '/api/enterprise.workbenches/client.js', methods: ['GET'], requestBody: 'buffered', fetch: () => new Response(readFileSync(new URL('./workbench-collection-client.js', import.meta.url)), { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' } }) })
-  const cloudSessions = createCloudSessionStore(join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'enterprise'), () => {
-    if (!account.connected || !account.connectionKey) throw new Error('Enterprise login required.')
-    return account.base && account.tenant?.id && account.user?.id ? JSON.stringify([account.base, account.tenant.id, account.user.id]) : account.connectionKey
-  }, process.env.DSH_ENTERPRISE_LEGACY_CLOUD_PROJECTS)
-  const browseCloud = async (input, identity) => {
-    if (broker) return brokerJson('/v1/cloud', input)
-    const path = input.operation === 'list' ? `/api/v1/dsh/apps${input.cursor ? '?cursor=' + encodeURIComponent(input.cursor) : ''}` : `/api/v1/dsh/apps/${input.appId}/launch`
-    const value = await enterpriseClient.requestJson(path, { method: input.operation === 'launch' ? 'POST' : 'GET' })
-    if (value?.status_code !== 200 || !value.data) throw new Error(value?.status_message || 'Cloud workbench request failed.')
-    return input.operation === 'launch' ? cloudLaunch(value.data, identity.base, input.appId, identity.connectionKey) : { ...value.data, connectionKey: identity.connectionKey }
-  }
-  applyCloudBrowse(ctx, accountController, async (input, identity) => {
-    if (input.operation === 'state') return { state: (await cloudSessions.read()).state, connectionKey: identity.connectionKey }
-    if (['list', 'launch'].includes(input.operation)) return browseCloud(input, identity)
-    const saved = await changeCloudMembership(cloudSessions, input, async appId => {
-      const seen = new Set()
-      let cursor
-      for (let page = 0; page < 100; page++) {
-        const catalog = await browseCloud({ operation: 'list', ...(cursor ? { cursor } : {}) }, identity)
-        if (catalog.connectionKey !== identity.connectionKey || account.connectionKey !== identity.connectionKey) throw new Error('Enterprise account changed.')
-        if (!Array.isArray(catalog.items)) throw new Error('Invalid cloud catalog.')
-        const item = catalog.items.find(value => value.id === appId)
-        if (item) return item
-        cursor = catalog.next_cursor
-        if (!cursor) return undefined
-        if (!/^[a-f0-9]{32}$/.test(cursor) || seen.has(cursor)) throw new Error('Invalid cloud catalog cursor.')
-        seen.add(cursor)
-      }
-      throw new Error('Cloud catalog page limit exceeded.')
-    }, () => account.connected ? account.connectionKey : '')
-    return { state: saved.state, connectionKey: identity.connectionKey }
-  })
   applyWorkbenchFavorites(ctx, accountController, join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'desktop-workbenches'))
-  if (broker && typeof ctx.provide === 'function' && typeof ctx.inject === 'function') {
-    ctx.provide('desktopCloud', { request: input => brokerJson('/v1/cloud', input) })
-    registerCloudTools(ctx, cloudSessions)
-  }
   workbenches = applyEnterpriseWorkbenchMarket(ctx, accountController)
   const workbenchAccess = applyEnterpriseWorkbenchAccess(ctx, { root: join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'desktop-workbenches'), account: accountController, market: workbenches })
+  // F009: the workbench page asks whether this employee may build a cloud workbench before it writes the instruction.
+  connection.fetch.register({ path: '/api/enterprise.workbenches/development-context', methods: ['GET'], requestBody: 'buffered', async fetch() {
+    const headers = { 'cache-control': 'no-store' }
+    try {
+      await readBrokerState()
+      if (!broker || !account.connected || !account.connectionKey) return Response.json({ connected: false }, { headers })
+      const context = await brokerJson('/v1/workbench-cloud/context', { connectionKey: account.connectionKey })
+      if (!account.connected || account.connectionKey !== context.connectionKey) return Response.json({ connected: false }, { headers })
+      return Response.json({ connected: true, ...context }, { headers })
+    } catch (error) {
+      return Response.json({ connected: false, error: error.message }, { status: 503, headers })
+    }
+  } })
+  if (broker && typeof ctx.provide === 'function' && typeof ctx.inject === 'function') {
+    // F009: installed enterprise workbenches call their own cloud service through the Desktop main process.
+    // Development packages survive a restart of the Harness (which applying a replaced package needs) and of the Desktop.
+    void configureDevPackageStore(join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'desktop-workbenches', 'dev-packages.json'))
+    applyWorkbenchCloud(ctx, {
+      transport: createWorkbenchCloudTransport(broker.origin, broker.capability), account: accountController, installs: () => workbenchAccess.installs(),
+      trials: async () => {
+        const state = accountController.state()
+        if (!state?.connected || !state.connectionKey) return []
+        const answer = await brokerJson('/v1/cloud-publish', { action: 'trials', connectionKey: state.connectionKey })
+        return Array.isArray(answer?.trials) ? answer.trials : []
+      }
+    })
+    // F009 C1: the Agent's publish tool; confirmations happen in the conversation, packaging and submission in the main process.
+    registerCloudPublishTool(ctx, { request: body => brokerJson('/v1/cloud-publish', body), account: accountController, market: () => workbenches, installEnterprise: (manager, packages, id) => installEnterpriseWorkbench(manager, packages, id) })
+  }
+  // F009 E1: a link-started local trial; the main process minted the ticket after the employee confirmed in the native box.
+  let trialManager, trialPackages
+  if (typeof ctx.inject === 'function') {
+    // A standalone Web plugin has no Harness services (and no broker) to resolve these from.
+    ctx.inject(['pluginManager'], scoped => { trialManager = scoped.pluginManager; return () => { if (trialManager === scoped.pluginManager) trialManager = undefined } })
+    ctx.inject(['enterpriseWorkbenchPackages'], scoped => { trialPackages = scoped.enterpriseWorkbenchPackages; return () => { if (trialPackages === scoped.enterpriseWorkbenchPackages) trialPackages = undefined } })
+  }
+  // F009 F1: the tracker saw the publish go online; swap the development version for the enterprise version (AC-07).
+  connection.fetch.register({ path: '/api/enterprise.workbenches/dev-replace', methods: ['POST'], requestBody: 'buffered', async fetch(request) {
+    const headers = { 'cache-control': 'no-store' }
+    try {
+      const text = await request.text()
+      if (text.length > 4096) return Response.json({ error: 'Request is too large.' }, { status: 413, headers })
+      const body = JSON.parse(text)
+      if (!body || typeof body.path !== 'string' || typeof body.packageName !== 'string') return Response.json({ error: 'A project path and package name are required.' }, { status: 400, headers })
+      if (!account.connected || !account.connectionKey) return Response.json({ error: 'Sign in first.' }, { status: 401, headers })
+      const call = value => brokerJson('/v1/cloud-publish', { ...value, connectionKey: account.connectionKey })
+      const result = await replaceDevelopmentWithEnterprise({ manager: trialManager, packages: trialPackages, market: () => workbenches, packageName: body.packageName, call, path: body.path, install: (manager, packages, id) => installEnterpriseWorkbench(manager, packages, id) })
+      return Response.json(result ?? { state: 'not_development' }, { headers })
+    } catch (error) {
+      return Response.json({ error: error.message }, { status: 500, headers })
+    }
+  } })
+  connection.fetch.register({ path: '/api/enterprise.workbenches/dev-install', methods: ['POST'], requestBody: 'buffered', async fetch(request) {
+    const headers = { 'cache-control': 'no-store' }
+    try {
+      const text = await request.text()
+      if (text.length > 4096) return Response.json({ error: 'Request is too large.' }, { status: 413, headers })
+      const body = JSON.parse(text)
+      if (!body || typeof body.ticket !== 'string' || !body.ticket) return Response.json({ error: 'A trial ticket is required.' }, { status: 400, headers })
+      if (!account.connected || !account.connectionKey) return Response.json({ error: 'Sign in first.' }, { status: 401, headers })
+      const call = value => brokerJson('/v1/cloud-publish', { ...value, connectionKey: account.connectionKey })
+      const payload = await call({ action: 'claimTry', ticket: body.ticket })
+      const result = await installDevelopmentPackage(trialManager, payload, call, payload.projectPath)
+      return Response.json(result, { status: result.state === 'installed' ? 200 : 409, headers })
+    } catch (error) {
+      return Response.json({ error: error.message }, { status: [400, 401, 404, 409].includes(error.status) ? error.status : 500, headers })
+    }
+  } })
   applyEnterpriseWorkbenchInstall(ctx)
   if (typeof ctx.provide === 'function') {
     ctx.provide('enterpriseWorkbenchPackages', {
@@ -914,6 +1096,8 @@ export function apply(ctx, config) {
     })
   }
   registerJsonRoute(connection, LOCAL_PATHS.state, ['GET'], async () => readBrokerState())
+  registerJsonRoute(connection, LOCAL_PATHS.auditPolicy, ['GET'], request =>
+    broker ? brokerJson('/v1/audit/policy', undefined, request.signal) : { connected: false })
   registerJsonRoute(connection, LOCAL_PATHS.refreshProfile, ['POST'], async request => {
     const body = await readJson(request)
     if (!body || !['account', 'foreground', 'image'].includes(body.reason) || Object.keys(body).some(key => key !== 'reason')) {
@@ -956,17 +1140,20 @@ export function apply(ctx, config) {
 
   const completeSessionLoginWithTicket = async (ticket) => {
     if (!ticket) throw Object.assign(new Error('A one-time login code is required.'), { status: 400 })
-    if (!sessionPending || Date.now() > sessionPending.expiresAt) {
+    expirePendingLogin()
+    const pending = sessionPending
+    if (!pending?.authId || pending.committing) {
       throw Object.assign(new Error('No enterprise login is waiting for a code.'), { status: 409 })
     }
-    const tokenRes = await fetch(`${sessionPending.base}${API_PATHS.token}`, {
+    const tokenRes = await fetch(`${pending.base}${API_PATHS.token}`, {
+      signal: AbortSignal.timeout(30_000),
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
         grant_type: 'identity_ticket',
         identity_ticket: ticket,
-        auth_id: sessionPending.authId,
-        code_verifier: sessionPending.codeVerifier
+        auth_id: pending.authId,
+        code_verifier: pending.codeVerifier
       })
     })
     if (!tokenRes.ok) {
@@ -975,22 +1162,46 @@ export function apply(ctx, config) {
       console.warn('[enterprise] token exchange failed', { status: tokenRes.status, payload })
       throw Object.assign(new Error(errorMsg), { status: tokenRes.status })
     }
-    const tokens = parseToken(await tokenRes.json(), sessionPending.base)
-    const { models, modelsUnconfigured, usage } = await fetchSessionData(sessionPending.base, tokens.access_token)
-    sessionAuth = {
-      base: sessionPending.base,
-      tokens,
-      user: tokens.user,
-      tenant: tokens.tenant
+    const tokens = parseToken(await tokenRes.json(), pending.base)
+    assertLoginPending(pending)
+    if (pending.committing) throw sessionChanged()
+    pending.committing = true
+    try {
+      return await finishSessionLogin(pending, tokens)
+    } finally {
+      pending.committing = false
     }
+  }
+  // Every step of a login works on the attempt it started with; a newer sign-in replaces
+  // sessionPending and the older attempt must not commit its tokens under the newer base.
+  const assertLoginPending = (pending) => {
+    // Token exchange and catalog reads can finish after the callback deadline, even without a poll.
+    if (sessionPending === pending) expirePendingLogin()
+    if (disposed || sessionPending !== pending || pending.generation !== loginGeneration) {
+      throw Object.assign(new Error('This enterprise login was replaced by a newer one.'), { status: 409 })
+    }
+  }
+  const finishSessionLogin = async (pending, tokens) => {
+    const { models, modelsUnconfigured, catalogLoaded, usage, usagePromise, defaultModelState, defaultModelSupported } = await fetchSessionData(pending.base, tokens.access_token)
+    assertLoginPending(pending)
+    webAuth?.invalidate()
+    await market?.stop()
+    assertLoginPending(pending)
+    await workbenches?.stop()
+    assertLoginPending(pending)
+    capabilityPolicy?.reset()
+    fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
+    workResources?.clear(); workSkills?.clear(); workCapabilities?.clear()
+
+    // No await between the ownership check, credential write and publication of the new account.
+    sessionAuth = { base: pending.base, tokens, user: tokens.user, tenant: tokens.tenant }
     saveSessionToDisk(sessionAuth)
-    sessionPending.callbackServer?.close?.()
-    sessionPending = null
+    cancelPendingLogin()
     const state = {
       connected: true,
       secureStorageAvailable: true,
       storageMode: 'session',
-      phase: 'connected',
+      phase: catalogLoaded ? 'connected' : 'degraded',
       connectionKey: randomUUID(),
       revision: (account.revision || 0) + 1,
       base: sessionAuth.base,
@@ -1000,30 +1211,45 @@ export function apply(ctx, config) {
       modelsAvailable: models.length > 0,
       modelsUnconfigured,
       usage,
+      ...(defaultModelState ? { defaultModel: defaultModelState } : {}),
+      ...(defaultModelSupported ? { defaultModelSupported: true } : {}),
       desktopVersion: process.env.DSH_DESKTOP_VERSION || '1.0.1',
-      ...(account.navigation ? { navigation: account.navigation } : {})
+      ...(pending.previousAccount.navigation ? { navigation: pending.previousAccount.navigation } : {})
     }
-    if (account.connectionKey !== state.connectionKey) {
-      webAuth?.invalidate()
-      await market?.stop()
-      await workbenches?.stop()
-      capabilityPolicy?.reset()
-      fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
-    }
-    if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) {
-      workResources?.clear(); workSkills?.clear(); workCapabilities?.clear()
-    }
-    account = state
-    ingestEnterpriseState(state)
-    if (state.connected) {
-      if (capabilityPolicy) await capabilityPolicy.refresh(state.connectionKey).catch(() => undefined)
-      else await refreshFallbackPolicy(state.connectionKey)
-    }
-    return { ...state, ...thirdPartyFlags() }
+    publishSessionState(state, usagePromise)
+    if (capabilityPolicy) await capabilityPolicy.refresh(state.connectionKey).catch(() => undefined)
+    else await refreshFallbackPolicy(state.connectionKey)
+    if (disposed || pending.generation !== loginGeneration) throw sessionChanged()
+    return { ...account, ...thirdPartyFlags() }
   }
 
   const startSessionLogin = async (base) => {
+    const previousAccount = sessionPending?.previousAccount ?? account
+    const pending = { base, previousAccount, generation: advanceLoginGeneration() }
+    sessionPending = pending
+    cancelDefaultModelRequests()
+    // The settings page, live agents, adapter and authenticated transports must agree immediately.
+    // A superseding attempt still restores the last committed account if its setup fails.
+    account = {
+      ...disabledState(), phase: 'authorizing', base, revision: (account.revision || 0) + 1,
+      connectionKey: previousAccount.connectionKey
+    }
+    webAuth?.invalidate()
+    ingestEnterpriseState(account)
+    try {
+      return await prepareSessionLogin(pending)
+    } catch (error) {
+      // Failed setup leaves the committed account intact. Old pages still have a stale epoch.
+      if (sessionPending === pending) restorePendingAccount(pending)
+      else pending.callbackServer?.close?.()
+      throw error
+    }
+  }
+
+  const prepareSessionLogin = async (pending) => {
+    const { base, generation } = pending
     const configRes = await fetch(`${base}${API_PATHS.config}`, {
+      signal: AbortSignal.timeout(30_000),
       headers: { accept: 'application/json' }
     })
     if (!configRes.ok) {
@@ -1031,26 +1257,32 @@ export function apply(ctx, config) {
     }
     const config = parseConfig(await configRes.json())
     if (!config.enabled) throw Object.assign(new Error('Enterprise login is disabled on this platform.'), { status: 503 })
+    assertLoginPending(pending)
+    rememberCapability(generation, base, ++capabilityRequests, config)
 
-    sessionPending?.callbackServer?.close?.()
     const pkce = createPkceTransaction()
-    let callbackServer = null
     try {
-      callbackServer = await startEphemeralLoginCallbackServer(async ({ authId, state, identityTicket }) => {
-        if (identityTicket && sessionPending && sessionPending.authId === authId && sessionPending.state === state) {
-          try {
-            await completeSessionLoginWithTicket(identityTicket)
-          } catch (err) {
-            console.warn('[enterprise] automatic callback ticket exchange failed', err)
-          }
+      pending.callbackServer = await startEphemeralLoginCallbackServer(async ({ authId, state, identityTicket, error }) => {
+        if (sessionPending !== pending || pending.committing || !authId || !state || pending.authId !== authId || pending.state !== state) return
+        if (error) {
+          restorePendingAccount(pending)
+          return
+        }
+        if (!identityTicket) return
+        try {
+          await completeSessionLoginWithTicket(identityTicket)
+        } catch (err) {
+          console.warn('[enterprise] automatic callback ticket exchange failed', err)
         }
       })
     } catch (err) {
       console.warn('[enterprise] failed to start ephemeral callback server', err)
     }
 
-    const redirectUri = callbackServer?.redirectUri || 'http://127.0.0.1:49152/dsh/callback'
+    assertLoginPending(pending)
+    const redirectUri = pending.callbackServer?.redirectUri || 'http://127.0.0.1:49152/dsh/callback'
     const authRes = await fetch(`${base}${API_PATHS.authorizations}`, {
+      signal: AbortSignal.timeout(30_000),
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
@@ -1063,7 +1295,6 @@ export function apply(ctx, config) {
       })
     })
     if (!authRes.ok) {
-      callbackServer?.close?.()
       const errorText = await authRes.text().catch(() => '')
       console.warn('[enterprise] authorization request failed', {
         status: authRes.status,
@@ -1073,23 +1304,14 @@ export function apply(ctx, config) {
       throw Object.assign(new Error(`Enterprise authorization failed (${authRes.status}).`), { status: authRes.status })
     }
     const authData = parseAuthorization(await authRes.json(), base)
-    const expiresAt = Date.now() + authData.expires_in * 1000
-    sessionPending = {
-      base,
-      codeVerifier: pkce.codeVerifier,
-      state: pkce.state,
-      authId: authData.auth_id,
-      expiresAt,
-      callbackServer
-    }
-    account = {
-      ...account,
-      base,
-      phase: 'authorizing',
-      revision: (account.revision || 0) + 1,
-      loginExpiresAt: expiresAt
-    }
-    ingestEnterpriseState(account)
+    assertLoginPending(pending)
+    pending.codeVerifier = pkce.codeVerifier
+    pending.state = pkce.state
+    pending.authId = authData.auth_id
+    pending.expiresAt = Date.now() + authData.expires_in * 1000
+    pending.expiryTimer = setTimeout(() => restorePendingAccount(pending), authData.expires_in * 1000)
+    pending.expiryTimer.unref?.()
+    account = { ...account, revision: account.revision + 1, loginExpiresAt: pending.expiresAt }
     return {
       authorizationUrl: authData.authorize_url,
       expiresIn: authData.expires_in,
@@ -1152,45 +1374,141 @@ export function apply(ctx, config) {
     if (broker) {
       const state = await brokerJson('/v1/models/refresh', {})
       ingestEnterpriseState(state)
-      return state
+      return withDefaultModelView(state)
     }
-    if (sessionAuth) {
-      return refreshSessionState()
-    }
-    return account
+    return withDefaultModelView(await refreshSessionState())
   })
   registerJsonRoute(connection, LOCAL_PATHS.refresh, ['POST'], async (request) => {
     await readJson(request)
     if (broker) {
       const state = await brokerJson('/v1/refresh', {})
       ingestEnterpriseState(state)
-      return state
+      return withDefaultModelView(state)
     }
-    if (sessionAuth) {
-      return refreshSessionState()
+    return withDefaultModelView(await refreshSessionState())
+  })
+  // Local acknowledgement only. The host verifies the existing selection and its owner;
+  // this cannot set a model, edit the profile or write to the platform.
+  registerJsonRoute(connection, LOCAL_PATHS.reselectModel, ['POST'], async request => {
+    const choice = await readJson(request)
+    return { retained: defaultModel.reselected(choice) }
+  })
+  registerJsonRoute(connection, LOCAL_PATHS.defaultModel, ['POST'], async (request) => {
+    const command = parseDefaultModelCommand(await readJson(request))
+    if (!command) throw Object.assign(new Error('Invalid default model request.'), { status: 400 })
+    let state
+    if (broker) {
+      try {
+        state = await brokerJson('/v1/default-model', command)
+      } catch (error) {
+        // Keep the platform's business code (for example 26177) for the settings page.
+        throw Object.assign(error, typeof error?.errorCode === 'string' ? { code: error.errorCode } : {})
+      }
+    } else {
+      // Bound to the login generation the settings page rendered: refused during any account
+      // handover, sent with that login's credentials through the shared client, and applied only if
+      // the same login is still current after the reply has been read.
+      const generation = command.epoch
+      const owner = webOwner()
+      const writable = () => !disposed && generation === loginGeneration && !sessionPending && owner !== '' && webOwner() === owner &&
+        account.defaultModelSupported === true && account.defaultModel !== undefined
+      if (!writable() || account.connectionKey !== command.connectionKey ||
+          sessionAuth.base !== account.base || sessionAuth.user?.id !== account.user?.id || sessionAuth.tenant?.id !== account.tenant?.id) {
+        throw Object.assign(new Error('Enterprise account changed.'), { status: 409 })
+      }
+      const assertOwner = () => {
+        if (!writable()) throw Object.assign(new Error('Enterprise account changed.'), { status: 409 })
+      }
+      const run = async () => {
+        assertOwner()
+        const controller = new AbortController()
+        defaultModelRequests.add(controller)
+        // One deadline for the whole save, including the client's cookie exchange.
+        const timer = setTimeout(() => controller.abort(), 65_000)
+        const aborted = new Promise((_resolve, reject) => controller.signal.addEventListener('abort', () => reject(Object.assign(new Error('Enterprise account changed.'), { status: 409 })), { once: true }))
+        aborted.catch(() => undefined)
+        defaultModelGeneration += 1
+        let reply
+        try {
+          const payload = await Promise.race([enterpriseClient.requestJson(DEFAULT_MODEL_PATH, {
+            method: 'PUT', body: command.request, signal: controller.signal, retryEnvelope401: true
+          }), aborted])
+          assertOwner()
+          reply = parseDefaultModelResponse(payload)
+          if (reply.failure?.code === DEFAULT_MODEL_CONFLICT) {
+            // Changed elsewhere: read the setting again now, so the page cannot be handed a
+            // catalog read that was already in flight with the older setting.
+            const seq = ++defaultModelReadSeq
+            const current = await Promise.race([
+              enterpriseClient.requestJson(DEFAULT_MODEL_PATH, { signal: controller.signal, retryUnauthorized: false }).then(parseDefaultModelResponse, () => ({})),
+              aborted
+            ])
+            assertOwner()
+            if (current.state && acceptsDefaultModel(current.state, account.defaultModel, { inOrder: seq > defaultModelAppliedSeq })) {
+              defaultModelAppliedSeq = seq
+              account = { ...account, defaultModel: current.state, revision: (account.revision || 0) + 1 }
+              ingestEnterpriseState(account)
+            }
+          }
+        } catch (error) {
+          if (controller.signal.aborted) throw Object.assign(new Error('Enterprise account changed.'), { status: 409 })
+          throw error
+        } finally {
+          clearTimeout(timer)
+          defaultModelRequests.delete(controller)
+        }
+        if (reply.failure) throw Object.assign(new Error('Default model could not be saved.'), reply.failure)
+        assertOwner()
+        // Only a newer setting replaces what is shown: a read that already saw this version is at
+        // least as new, company default included.
+        if (!acceptsDefaultModel(reply.state, account.defaultModel, { save: true })) return account
+        defaultModelGeneration += 1
+        account = { ...account, defaultModel: reply.state, revision: (account.revision || 0) + 1 }
+        return account
+      }
+      // Saves of one login run one after another (the last one chosen is the last one applied).
+      if (defaultModelSaves.generation !== generation) defaultModelSaves = { generation, tail: Promise.resolve() }
+      const saving = defaultModelSaves.tail.then(run, run)
+      defaultModelSaves.tail = saving.catch(() => undefined)
+      state = await saving
     }
-    return account
+    ingestEnterpriseState(state)
+    return withDefaultModelView(state)
   })
   registerJsonRoute(connection, LOCAL_PATHS.logout, ['POST'], async (request) => {
     await readJson(request)
     let state
     if (broker) {
+      // A failed sign-out leaves the account (and its "last" model) as it was.
       state = await brokerJson('/v1/logout', {})
+      // A new login may already have reached the host through a poll, a refresh or another
+      // window. Reject an older logout before clearing that login's preference or resources.
+      if (disposed || state.revision < ingestedRevision || state.revision < account.revision) throw sessionChanged()
     } else {
       webAuth?.invalidate()
       sessionAuth = null
-      sessionPending?.callbackServer?.close?.()
-      sessionPending = null
       saveSessionToDisk(null)
-      state = disabledState()
+      advanceLoginGeneration()
+      cancelDefaultModelRequests()
+      // Keep revisions increasing across logins so late snapshots of this login lose.
+      state = { ...disabledState(), revision: (account.revision || 0) + 1 }
     }
-    await market?.stop()
-    await workbenches?.stop()
-    capabilityPolicy?.reset()
-    fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
-    if ((!state.connected && account.connected) || account.connectionKey !== state.connectionKey) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear() }
+    // Spec 4.3: the next account must not start from this account's enterprise model.
+    defaultModel.forgetAccountSelection()
+    const clearResources = (!state.connected && account.connected) || account.connectionKey !== state.connectionKey
+    // Publish the committed sign-out before cleanup can yield to a new login on either host.
     account = state
     ingestEnterpriseState(state)
+    const assertSignedOut = () => {
+      if (disposed || (broker ? state.revision < ingestedRevision || account.connected : account !== state)) throw sessionChanged()
+    }
+    await market?.stop()
+    assertSignedOut()
+    await workbenches?.stop()
+    assertSignedOut()
+    capabilityPolicy?.reset()
+    fallbackPolicy = { allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false, connectionKey: '' }
+    if (clearResources) { workResources?.clear(); workSkills?.clear(); workCapabilities?.clear() }
     return { ...state, allowThirdPartyPlugins: false, allowThirdPartyWorkbenches: false }
   })
   registerJsonRoute(connection, LOCAL_PATHS.chatHistory, ['GET'], async (request) => {
@@ -1251,14 +1569,8 @@ export function apply(ctx, config) {
       } else if (account.connected && sessionAuth && usageCapabilityConnection !== connectionKey) {
         const auth = await ensureValidSessionAuth()
         if (!auth?.base) return
-        const response = await fetch(new URL(API_PATHS.config, auth.base), {
-          headers: { accept: 'application/json' }, signal: controller.signal, redirect: 'error', cache: 'no-store'
-        })
-        if (!response.ok) {
-          await response.body?.cancel()
-          throw new Error('Optional usage capability unavailable.')
-        }
-        const config = parseConfig(await response.json())
+        // Shared with the default-model capability check: one config read per platform and login.
+        const config = await readPlatformConfig(auth.base)
         if (!usageStopped && account.connectionKey === connectionKey && sessionAuth?.base === auth.base) {
           const supported = config.enabled && config.usage_telemetry?.version === 1
           account = { ...account, usage_telemetry: supported ? { version: 1 } : undefined,
@@ -1301,7 +1613,7 @@ export function apply(ctx, config) {
   void pollUsage()
   const llm = ctx.llm
   if (llm) {
-    const handle = startEnterpriseLlm(ctx, llm, broker, ensureValidSessionAuth)
+    const handle = startEnterpriseLlm(ctx, llm, broker, ensureValidSessionAuth, ingestDefaultModelState)
     ingestLlmState = handle.ingest
     if (typeof ctx.effect === 'function' && broker) {
       ctx.effect(() => handle.dispose, 'dsh-desktop-enterprise: poll broker state')
@@ -1314,6 +1626,29 @@ export function apply(ctx, config) {
     })
   }
   if (typeof ctx.inject === 'function') {
+    // "Last used" is read only; the default is recorded on each new conversation (spec 4.3).
+    ctx.inject(['agentDefaultModel'], (modelCtx) => {
+      modelCtx.effect(() => defaultModel.useLastModel(modelCtx.agentDefaultModel), 'dsh-desktop-enterprise: last used model')
+    })
+    if (typeof ctx.on === 'function') {
+      // Returned to the Harness, which awaits creation listeners before taking input (bounded).
+      ctx.effect(() => ctx.on('agent/created', payload => defaultModel.observeSession(payload)), 'dsh-desktop-enterprise: default model for new sessions')
+      ctx.effect(() => () => { defaultModel.dispose(); cancelDefaultModelRequests() }, 'dsh-desktop-enterprise: default model unload')
+      ctx.effect(() => ctx.on('agent/disposed', payload => { defaultModel.forgetSession(payload) }), 'dsh-desktop-enterprise: default model session release')
+      ctx.effect(() => ctx.on('session/event', (session, event) => { defaultModel.observeEvent(session, event) }), 'dsh-desktop-enterprise: default model session events')
+      // session/selectModel emits model/selection before saving. Read the live value after the edit.
+      ctx.effect(() => ctx.on('settings/document-updated', namespace => {
+        if (namespace === 'agent-default-model') defaultModel.lastModelChanged()
+      }), 'dsh-desktop-enterprise: last used model changes')
+      // A local model can become routable or disappear without an adapter registration change.
+      for (const name of ['llm/adapters-updated', 'llm/models-updated', 'credentials/reference-updated', 'credentials/record-updated']) {
+        ctx.effect(() => ctx.on(name, () => { defaultModel.catalogChanged() }), `dsh-desktop-enterprise: default model ${name}`)
+      }
+      ctx.inject(['agents'], (agentsCtx) => {
+        agentsCtx.effect(() => defaultModel.useAgents(agentsCtx.agents), 'dsh-desktop-enterprise: default model turn boundaries')
+        try { void defaultModel.adoptSessions(agentsCtx.agents?.list?.()) } catch (error) { console.warn('[enterprise-default-model] live sessions unavailable', errorMessage(error)) }
+      })
+    }
     ctx.inject(['webServer'], (webCtx) => {
       const proxyHandler = createEnterpriseProxyHandler({
         enterpriseClient
@@ -1357,7 +1692,7 @@ function contentSafetyLocale(request) {
   }
 }
 
-function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
+function startEnterpriseLlm(ctx, llm, broker, getSessionAuth, observePolledState = () => {}) {
   const safetyLocale = new AsyncLocalStorage()
   const disposeSafetyLocale = typeof ctx.on === 'function'
     ? ctx.on('connection/request', (request, _response, next) =>
@@ -1369,6 +1704,27 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
   let modelsAvailable = false
   let revision = -1
   let registration
+  const instanceId = randomUUID()
+  let registrationId
+  let lastTransition = ''
+  let routeAvailable = false
+  const emitDiagnostic = entry => {
+    try { console.info('[enterprise-llm]', JSON.stringify(entry)) }
+    catch { /* Diagnostic output must never change adapter routing. */ }
+  }
+  const diagnosticId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value) ? value : undefined
+  const diagnosticState = state => ({
+    phase: ['disabled', 'idle', 'authorizing', 'refreshing', 'connected', 'degraded', 'reauthRequired', 'error'].includes(state?.phase) ? state.phase : undefined,
+    modelsAvailable: state?.modelsAvailable === true,
+    modelCount: Array.isArray(state?.models) ? state.models.length : 0,
+    revision: Number.isSafeInteger(state?.revision) ? state.revision : undefined,
+    requestId: diagnosticId(state?.requestId),
+    errorCode: diagnosticId(state?.errorCode)
+  })
+  const note = (event, state, error) => emitDiagnostic({
+    event, instanceId, registrationId, ...diagnosticState(state),
+    ...(error ? { requestId: diagnosticId(error.requestId) ?? diagnosticId(state?.requestId), errorCode: diagnosticId(error.code) ?? diagnosticId(error.errorCode) ?? diagnosticId(state?.errorCode) } : {})
+  })
   let timer
   let stopped = false
   const titles = createAuditTitleSync({
@@ -1404,7 +1760,7 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
       return response.json()
     },
     note: (reason, details) => console.warn('[enterprise-audit-feedback]', JSON.stringify({ reason, ...details })),
-    reread: async () => { if (broker && !stopped) ingest(await requestBrokerJson(broker, '/v1/state')) }
+    reread: async () => { if (broker && !stopped) ingestPoll(await requestBrokerJson(broker, '/v1/state')) }
   })
   const adapter = new EnterpriseLlmAdapter({
     providerName: () => latest.tenant?.name || latest.user?.display_name || '三云Buddy Enterprise',
@@ -1427,13 +1783,17 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
       if (broker) return brokerChat(broker, body, signal, pickAttributionHeaders(headers))
       const session = await getSessionAuth?.()
       if (!session?.tokens?.access_token) unavailable()
+      const forwarded = pickAttributionHeaders(headers)
+      const traceId = forwarded['x-trace-id'] ?? randomUUID()
       return fetch(`${session.base}${API_PATHS.chat}`, {
         method: 'POST',
         signal,
         headers: {
           authorization: `Bearer ${session.tokens.access_token}`,
+          'x-trace-id': traceId,
+          'x-request-id': traceId,
           'content-type': 'application/json',
-          ...pickAttributionHeaders(headers)
+          ...forwarded
         },
         body: JSON.stringify(body)
       })
@@ -1442,13 +1802,17 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
       if (broker) return brokerChat(broker, body, signal, pickAttributionHeaders(headers), connectionKey)
       const session = await getSessionAuth?.()
       if (!session?.tokens?.access_token) unavailable()
+      const forwarded = pickAttributionHeaders(headers)
+      const traceId = forwarded['x-trace-id'] ?? randomUUID()
       return fetch(`${session.base}${API_PATHS.responses}`, {
         method: 'POST',
         signal,
         headers: {
           authorization: `Bearer ${session.tokens.access_token}`,
+          'x-trace-id': traceId,
+          'x-request-id': traceId,
           'content-type': 'application/json',
-          ...pickAttributionHeaders(headers)
+          ...forwarded
         },
         body: JSON.stringify({ ...body, connectionKey })
       })
@@ -1456,14 +1820,12 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
     connectionKey: () => latest.connectionKey,
     contentSafetyFormatterFor: options => safetyLocaleScope.formatterFor(options),
     onReplayDegrade: (reason) => ctx.logger?.info?.(`Enterprise Responses replay degraded: ${reason}`),
-    readImage: (ref, signal) => ctx.get?.('attachments')?.readImageRequest?.(ref, {
-      ...requestImageDimensions(ref.width, ref.height, 4_194_304),
-      maxImageBytes: 5 * 1024 * 1024,
-      imageTargetBytes: 5 * 1024 * 1024
-    }, signal)
+    readImage: (ref, signal) => ctx.get?.('attachments')?.readImageRequest?.(ref, enterpriseImageRequestTarget(ref), signal)
   })
 
   const ingest = (state) => {
+    // Revisions keep increasing across logins: an older snapshot must not replace the catalog.
+    if (Number.isSafeInteger(state?.revision) && state.revision < revision) return
     latest = state
     titles.ingest(state)
     feedback.ingest(state)
@@ -1471,22 +1833,50 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
     const nextRevision = Number.isSafeInteger(state.revision) ? state.revision : revision
     models = Array.isArray(state.models) ? state.models : []
     modelsAvailable = state.modelsAvailable === true && models.length > 0
+    let action = modelsAvailable ? (routeAvailable ? 'refresh' : 'restore') : 'remove'
     if (modelsAvailable) {
-      if (!registration) registration = llm.registerAdapter([BISHENG_PROVIDER_ROUTE, LEGACY_BISHENG_PROVIDER_ROUTE], adapter)
-      else registration.replace([BISHENG_PROVIDER_ROUTE, LEGACY_BISHENG_PROVIDER_ROUTE])
+      if (!registration) {
+        registration = llm.registerAdapter([BISHENG_PROVIDER_ROUTE, LEGACY_BISHENG_PROVIDER_ROUTE], adapter)
+        registrationId = randomUUID()
+        action = 'register'
+      } else registration.replace([BISHENG_PROVIDER_ROUTE, LEGACY_BISHENG_PROVIDER_ROUTE])
     } else if (registration) {
       registration.replace([])
     }
     revision = nextRevision
+    routeAvailable = modelsAvailable
+    const transition = JSON.stringify([diagnosticState(state).phase, modelsAvailable, models.length])
+    if (transition !== lastTransition) {
+      lastTransition = transition
+      emitDiagnostic({
+        event: 'enterprise_adapter_transition', action, instanceId, registrationId,
+        provider: BISHENG_PROVIDER_ROUTE, reason: modelsAvailable ? 'models_available' : 'models_unavailable',
+        ...diagnosticState(state), modelsAvailable, routeAvailable
+      })
+    }
   }
 
+  const ingestPoll = state => {
+    if (stopped) return
+    observePolledState(state)
+    ingest(state)
+  }
   const poll = async () => {
     if (stopped || !broker) return
+    let state
+    let stateRead = false
     try {
-      ingest(await requestBrokerJson(broker, '/v1/state'))
-    } catch {
+      state = await requestBrokerJson(broker, '/v1/state')
+      stateRead = true
+    } catch (error) {
       // Keep the last published catalog until the next local snapshot.
+      note('broker_state_failed', latest, error)
     }
+    if (stateRead) {
+      try { ingestPoll(state) }
+      catch (error) { note('adapter_ingest_failed', state, error) }
+    }
+    if (stopped) return
     const delay = ['authorizing', 'refreshing'].includes(latest.phase)
       ? 1_000
       : latest.connected
@@ -1501,8 +1891,9 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
       if (stopped) return
       try {
         ingest(state)
-      } catch {
+      } catch (error) {
         // Settings reads must not fail if adapter registration throws.
+        note('adapter_ingest_failed', state, error)
       }
     },
     dispose() {
@@ -1514,6 +1905,10 @@ function startEnterpriseLlm(ctx, llm, broker, getSessionAuth) {
       feedback.dispose()
       if (timer) clearTimeout(timer)
       registration?.()
+      emitDiagnostic({
+        event: 'enterprise_adapter_disposed', action: 'remove', instanceId, registrationId,
+        provider: BISHENG_PROVIDER_ROUTE, ...diagnosticState(latest), routeAvailable: false, routeReleased: Boolean(registration)
+      })
     }
   }
 }
