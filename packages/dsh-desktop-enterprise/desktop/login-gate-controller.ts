@@ -39,8 +39,11 @@ export class LoginGateController {
     private readonly passwordBridge: {
       takePasswordSubmission?: (id: string) => Promise<unknown>
       clearPasswordSubmissions?: () => void
+      defaultBase?: string
     } = {}
   ) {
+    // Deployment-configured address (二开 08): the gate form is read-only and starts from this base.
+    this.base = passwordBridge.defaultBase
     this.unsubscribe = [desktop.subscribe(() => this.publish()), desktop.subscribeAuthGateState(() => this.publish())]
     this.publish()
   }

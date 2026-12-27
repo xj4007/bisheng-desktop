@@ -11,7 +11,7 @@ class FakeWebContents extends EventEmitter {
     const script = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? ''
     const owner = this
     const location = { set href(value: string) { owner.emit('will-navigate', { preventDefault() {} }, value) } }
-    vm.runInNewContext(script, { window: dom.window, document: dom.window.document, location, URLSearchParams, URL, console })
+    vm.runInNewContext(script, { window: dom.window, document: dom.window.document, location, URLSearchParams, URL, crypto: dom.window.crypto, console })
     this.document = dom.window.document; this.window = dom.window
   }
   setWindowOpenHandler() { return { action: 'deny' } }; focus() {} close() { this.closed = true }; isDestroyed() { return this.destroyed }
@@ -40,8 +40,9 @@ describe('EnterpriseLoginGateView', () => {
     const brand = f.document.querySelector('#panel.intro .brand svg')
     expect(f.document.querySelector('#portal')).toBeNull()
     expect(brand?.getAttribute('aria-hidden')).toBe('true')
-    expect(brand?.querySelectorAll('.mark path')).toHaveLength(8)
-    expect(brand?.querySelector('.letters path')).not.toBeNull()
+    // Downstream brand renders the 三云Buddy wordmark image instead of the upstream vector BISHENG paths.
+    expect(brand?.querySelector('image')).not.toBeNull()
+    expect(brand?.querySelector('path')).toBeNull()
     expect(brand?.querySelector('rect, a, [tabindex], script')).toBeNull()
     f.document.dispatchEvent(new f.document.defaultView!.Event('pointerdown'))
     expect(f.document.querySelector('#panel.intro')).toBeNull()
@@ -102,7 +103,7 @@ describe('EnterpriseLoginGateView', () => {
     browser.dispatchEvent(new d.defaultView!.KeyboardEvent('keydown', { key: 'ArrowLeft' }))
     expect(d.activeElement).toBe(password)
     expect(f.actions).toEqual([{ action: 'mode', payload: { mode: 'password' } }])
-    f.gate.update({ gateState: 'locked', mode: 'password' })
+    f.gate.update({ gateState: 'locked', mode: 'password', base: 'https://configured.example' })
     expect(browser.tabIndex).toBe(-1)
     expect(password.getAttribute('aria-selected')).toBe('true')
     expect(d.querySelector('#loginForm')?.getAttribute('aria-labelledby')).toBe(password.id)
@@ -210,8 +211,6 @@ describe('EnterpriseLoginGateView', () => {
     const win = d.defaultView
     if (!server || !win) throw new Error('Missing login field')
     const base = 'http://enterprise.example:8080/team'
-    server.value = base + '/'
-    server.dispatchEvent(new win.Event('input'))
     const confirmationId = 'a'.repeat(32)
     const prompt = { gateState: 'locked', base, confirmationId } as const
     f.gate.update(prompt)
@@ -234,7 +233,8 @@ describe('EnterpriseLoginGateView', () => {
     f.gate.update({ gateState: 'locked', base })
     expect(d.activeElement).toBe(server)
     expect(d.querySelector('#modeSwitch[inert]')).toBeNull()
-    expect(server.value).toBe(base + '/')
+    expect(server.readOnly).toBe(true)
+    expect(server.value).toBe(base)
     expect(d.getElementById('httpConfirmation')?.hidden).toBe(true)
     f.gate.update(prompt)
     d.getElementById('confirmHttp')?.click()
@@ -293,9 +293,55 @@ describe('EnterpriseLoginGateView', () => {
     expect(verification?.hidden).toBe(true)
   })
 
-  it('renders data URL and covers input, prefill, checking and tab behavior', async () => {
+  it('renders data URL and keeps the server address read-only from deployment config', async () => {
     const f = setup(); gates.push(f.gate); await flush(); const d = f.document; expect(f.view.webContents.urls[0]).toMatch(/^data:text\/html/); const server = d.getElementById('server') as HTMLInputElement; const login = d.getElementById('login') as HTMLButtonElement;
-    server.value = 'https://edited.example'; server.dispatchEvent(new d.defaultView!.Event('input')); f.gate.update({ gateState: 'locked', base: 'https://configured.example' }); await flush(); expect(server.value).toBe('https://edited.example'); f.gate.update({ gateState: 'checking' }); expect(server.disabled).toBe(true); expect(login.disabled).toBe(true); f.gate.update({ gateState: 'locked' }); server.value = 'https://login.example'; login.click(); expect(f.actions).toContainEqual({ action: 'login', payload: { base: 'https://login.example' } }); server.focus(); d.dispatchEvent(new d.defaultView!.KeyboardEvent('keydown', { key: 'Tab' })); expect(d.activeElement).not.toBe(server)
+    expect(server.readOnly).toBe(true)
+    expect(server.value).toBe('')
+    expect(login.disabled).toBe(true)
+    f.gate.update({ gateState: 'locked', base: 'https://configured.example' }); await flush()
+    expect(server.value).toBe('https://configured.example')
+    expect(server.readOnly).toBe(true)
+    // Even a scripted DOM value override must not change the address sent to the controller.
+    server.value = 'https://edited.example'; server.dispatchEvent(new d.defaultView!.Event('input'))
+    expect(server.value).toBe('https://edited.example')
+    login.click()
+    expect(f.actions).toContainEqual({ action: 'login', payload: { base: 'https://configured.example' } })
+    expect(f.actions).not.toContainEqual({ action: 'login', payload: { base: 'https://edited.example' } })
+    f.gate.update({ gateState: 'checking', base: 'https://configured.example' }); expect(server.value).toBe('https://configured.example'); expect(server.disabled).toBe(true); expect(login.disabled).toBe(true)
+    f.gate.update({ gateState: 'locked', base: 'https://configured.example' }); expect(server.disabled).toBe(false); expect(login.disabled).toBe(false)
+    server.focus(); d.dispatchEvent(new d.defaultView!.KeyboardEvent('keydown', { key: 'Tab' })); expect(d.activeElement).not.toBe(server)
+  })
+  it.each([
+    { chinese: true, missing: '请联系管理员配置后再登录', readonlyHint: '不可修改' },
+    { chinese: false, missing: 'Contact your administrator before signing in', readonlyHint: 'cannot be changed' }
+  ])('disables sign-in and explains when the administrator has not configured an address ($chinese)', async ({ chinese, missing, readonlyHint }) => {
+    const f = setup(chinese); gates.push(f.gate); await flush()
+    const d = f.document
+    const server = d.getElementById('server') as HTMLInputElement
+    const login = d.getElementById('login') as HTMLButtonElement
+    const passwordLogin = d.getElementById('passwordLogin') as HTMLButtonElement
+    const captchaRefresh = d.getElementById('captchaRefresh') as HTMLButtonElement
+    const hint = d.getElementById('serverHint') as HTMLElement
+    expect(server.readOnly).toBe(true)
+    expect(server.value).toBe('')
+    expect(hint.textContent).toContain(missing)
+    expect(hint.dataset.missing).toBe('true')
+    expect(login.disabled).toBe(true)
+    expect(passwordLogin.disabled).toBe(true)
+    expect(captchaRefresh.disabled).toBe(true)
+    ;(d.getElementById('account') as HTMLInputElement).value = 'alice'
+    ;(d.getElementById('password') as HTMLInputElement).value = 'secret'
+    login.click(); passwordLogin.click(); captchaRefresh.click()
+    expect(f.actions).toEqual([])
+
+    f.gate.update({ gateState: 'locked', base: 'https://configured.example', mode: 'password' }); await flush()
+    expect(server.value).toBe('https://configured.example')
+    expect(hint.textContent).toContain(readonlyHint)
+    expect(hint.dataset.missing).toBe('false')
+    expect(passwordLogin.disabled).toBe(false)
+    expect(captchaRefresh.disabled).toBe(false)
+    passwordLogin.click()
+    expect(f.actions.some(item => (item as { action?: string }).action === 'passwordLogin')).toBe(true)
   })
   it('covers authorizing actions, retry error, and unknown action rejection', async () => {
     const f = setup(); gates.push(f.gate); await flush(); const d = f.document; f.gate.update({ gateState: 'locked', phase: 'authorizing', error: 'failed' }); await flush(); expect((d.getElementById('reopen') as HTMLButtonElement).hidden).toBe(false); expect((d.getElementById('manualGroup') as HTMLElement).hidden).toBe(false); expect(d.getElementById('error')!.textContent).toContain('action could not'); (d.getElementById('reopen') as HTMLButtonElement).click(); (d.getElementById('cancel') as HTMLButtonElement).click(); const code = d.getElementById('code') as HTMLInputElement; code.value = 'ticket-1'; (d.getElementById('manual') as HTMLButtonElement).click(); f.gate.update({ gateState: 'locked', phase: 'degraded', canRetry: true, error: 'failed' }); await flush(); (d.getElementById('retry') as HTMLButtonElement).click(); expect(f.actions).toEqual(expect.arrayContaining([expect.objectContaining({ action: 'reopen' }), expect.objectContaining({ action: 'cancel' }), { action: 'manual', payload: { identityTicket: 'ticket-1' } }, expect.objectContaining({ action: 'retry' })])); f.view.webContents.emit('will-navigate', { preventDefault() {} }, 'login-gate://action?action=wat'); expect(f.actions).toHaveLength(4)

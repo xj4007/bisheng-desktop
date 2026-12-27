@@ -14,7 +14,7 @@ import { parseDesktopSettingsAction } from './shared/desktop-settings'
 import { bundledHarnessVersion } from '../../../src/main/version-info'
 import { allowInsecureEnterpriseLoopback, enterpriseLoginFromArgv, parseEnterpriseLoginLink, parseWorkbenchLink, registerEnterpriseLoginProtocol, workbenchLinkFromArgv } from './login-link'
 import { handleWorkbenchLink } from './workbench-link'
-import type { WorkbenchDeepLink } from 'dsh-desktop-enterprise/deep-link'
+import { normalizeEnterpriseServerUrl, type WorkbenchDeepLink } from 'dsh-desktop-enterprise/deep-link'
 import { appendWindowLayoutLog, startWindowLayoutProbe } from './window-layout-probe'
 
 export interface EnterpriseProductContext {
@@ -29,6 +29,16 @@ export interface EnterpriseHostActions {
   checkForUpdates(): Promise<void>
   showLogs(): Promise<void>
   restartInSafeMode(): void
+}
+
+function configuredDefaultBase(): string | undefined {
+  const raw = (process.env.DSH_DESKTOP_ENTERPRISE_DEFAULT_BASE ?? '').trim()
+  if (!raw) return undefined
+  try {
+    return normalizeEnterpriseServerUrl(raw, { allowInsecurePrivateHttp: true })
+  } catch {
+    return undefined
+  }
 }
 
 /** Initialized by the shell before Host launch; never mutates the shell environment. */
@@ -354,6 +364,7 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
         lastChatPresentation = undefined
       }
       mainWindow = window
+      const defaultBase = configuredDefaultBase()
       loginGateView = new EnterpriseLoginGateView(window, (action, payload) => {
         void loginGate?.action(action, payload)
       }, { chinese: chinese() })
@@ -372,7 +383,8 @@ export async function createEnterpriseProductRuntime(context: EnterpriseProductC
         if (state.gateState === 'open') deliverPendingEnterpriseLogin()
       }, url => shell.openExternal(url), {
         takePasswordSubmission: id => loginGateView?.takePasswordSubmission(id) ?? Promise.resolve(undefined),
-        clearPasswordSubmissions: () => loginGateView?.clearPasswordSubmissions()
+        clearPasswordSubmissions: () => loginGateView?.clearPasswordSubmissions(),
+        ...(defaultBase ? { defaultBase } : {})
       })
       window.on('focus', recoverSession)
       // Work mode may never create the Chat view. Watch the host window itself.

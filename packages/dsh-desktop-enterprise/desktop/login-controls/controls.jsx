@@ -18,7 +18,8 @@ export const markup = {
   server: renderToStaticMarkup(<>
     <div id="loginFields">
       <label id="serverLabel" htmlFor="server" />
-      <Input className="field" id="server" type="url" autoComplete="url" maxLength={2048} placeholder="https://enterprise.example" />
+      <Input className="field" id="server" type="url" autoComplete="url" maxLength={2048} readOnly placeholder="https://enterprise.example" />
+      <p id="serverHint" className="hint" />
       <div id="passwordFields" className="reveal">
         <label id="accountLabel" htmlFor="account" />
         <Input className="field" id="account" maxLength={256} autoComplete="username" />

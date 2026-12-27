@@ -111,6 +111,9 @@ const gateStyle = `
   #status { margin: 16px 0 24px; color: var(--dsw-alias-label-secondary); white-space: pre-line; }
   #error { margin: 8px 0 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-state-error-primary); }
   #error:empty, [hidden] { display: none !important; }
+  #serverHint { margin: 6px 0 0; font-size: 12px; line-height: 18px; text-align: left; color: var(--dsw-alias-label-secondary); }
+  #serverHint[data-missing="true"] { color: var(--dsw-alias-state-error-primary); }
+  #serverHint:empty { display: none; }
   label { display: block; font: var(--dsw-font-xxs-12); text-align: left; margin-bottom: 12px; }
   .field { width: 100%; height: 36px; }
   .field input { font: var(--dsw-font-xs-13); text-align: left; }
@@ -183,7 +186,7 @@ const HTTP_COPY = {
 }
 
 export function loginGatePage(nonce: string, chinese: boolean): string {
-  const copy = chinese ? { title: '登录 BISHENG', checking: '正在验证登录状态…', locked: '请登录企业账号后继续使用', waiting: '请在浏览器中完成授权，完成后将自动进入。', serverLabel: '企业服务地址', codeLabel: '一次性授权码', codeHint: '可在授权成功页面中复制', captchaHint: '请输入右侧验证码', login: '在浏览器中登录', retry: '重新验证', cancel: '取消本次授权', manual: '提交授权码', reopen: '重新打开浏览器', required: '当前没有可验证的登录状态，请点击“在浏览器中登录”。', verificationFailed: '登录状态验证未通过，请检查网络后重试，或在浏览器中重新登录。', failed: '操作未完成，请检查网络或重新登录。' } : { title: 'Sign in to BISHENG', checking: 'Verifying your session…', locked: 'Sign in with your enterprise account to continue', waiting: 'Complete authorization in your browser. This window will continue automatically.', serverLabel: 'Enterprise server URL', codeLabel: 'One-time authorization code', codeHint: 'Copy from the authorization success page', captchaHint: 'Enter code at right', login: 'Sign in in browser', retry: 'Verify again', cancel: 'Cancel authorization', manual: 'Submit authorization code', reopen: 'Reopen browser', required: 'No saved session is available to verify. Sign in in your browser.', verificationFailed: 'Session verification failed. Check your connection and retry, or sign in again in your browser.', failed: 'The action could not complete. Check your connection or sign in again.' }
+  const copy = chinese ? { title: '登录 三云Buddy', checking: '正在验证登录状态…', locked: '请登录企业账号后继续使用', waiting: '请在浏览器中完成授权，完成后将自动进入。', serverLabel: '企业服务地址', serverReadonlyHint: '地址由管理员在部署配置中指定，不可修改', serverMissingHint: '未配置平台地址（DSH_DESKTOP_ENTERPRISE_DEFAULT_BASE），请联系管理员配置后再登录', codeLabel: '一次性授权码', codeHint: '可在授权成功页面中复制', captchaHint: '请输入右侧验证码', login: '在浏览器中登录', retry: '重新验证', cancel: '取消本次授权', manual: '提交授权码', reopen: '重新打开浏览器', required: '当前没有可验证的登录状态，请点击“在浏览器中登录”。', verificationFailed: '登录状态验证未通过，请检查网络后重试，或在浏览器中重新登录。', failed: '操作未完成，请检查网络或重新登录。' } : { title: 'Sign in to 三云Buddy', checking: 'Verifying your session…', locked: 'Sign in with your enterprise account to continue', waiting: 'Complete authorization in your browser. This window will continue automatically.', serverLabel: 'Enterprise server URL', serverReadonlyHint: 'Server address is set by your administrator and cannot be changed', serverMissingHint: 'No server address is configured (DSH_DESKTOP_ENTERPRISE_DEFAULT_BASE). Contact your administrator before signing in', codeLabel: 'One-time authorization code', codeHint: 'Copy from the authorization success page', captchaHint: 'Enter code at right', login: 'Sign in in browser', retry: 'Verify again', cancel: 'Cancel authorization', manual: 'Submit authorization code', reopen: 'Reopen browser', required: 'No saved session is available to verify. Sign in in your browser.', verificationFailed: 'Session verification failed. Check your connection and retry, or sign in again in your browser.', failed: 'The action could not complete. Check your connection or sign in again.' }
   const lang = chinese ? 'zh' : 'en'
   const script = 'window.__copy=' + JSON.stringify({ ...copy, ...PASSWORD_COPY[lang], ...HTTP_COPY[lang], errors: ERROR_COPY[lang] }) + ';' + [
     "(function gateClient() {",
@@ -200,11 +203,9 @@ export function loginGatePage(nonce: string, chinese: boolean): string {
     "  $('captcha').placeholder = C.captchaHint;",
     "  $('code').placeholder = C.codeHint;",
     "  const indicator = $('modeSwitch').querySelector('[aria-hidden=true]');",
-    "  let dirty = false;",
     "  let confirmationId;",
-    "  $(\"server\").oninput = () => {",
-    "    dirty = true;",
-    "  };",
+    "  let currentBase = '';",
+    "  $(\"server\").readOnly = true;",
     "  const send = (action, payload = {}) => {",
     "    location.href = \"login-gate://action?\" + new URLSearchParams({ action, ...payload });",
     "  };",
@@ -249,20 +250,24 @@ export function loginGatePage(nonce: string, chinese: boolean): string {
     "    $('captchaRow').toggleAttribute('inert', !captcha);",
     "    if (captcha) $('captchaImage').src = s.captchaImage;",
     "    $(\"error\").textContent = ERRORS[s.error] || (s.error === \"login_required\" ? C.required : s.error === \"login_verification_failed\" ? C.verificationFailed : s.error ? C.failed : \"\");",
-    "    if (s.base && (!dirty || !$(\"server\").value)) $(\"server\").value = s.base;",
+    "    currentBase = typeof s.base === 'string' ? s.base : '';",
+    "    $(\"server\").value = currentBase;",
+    "    $(\"server\").readOnly = true;",
+    "    $(\"serverHint\").textContent = currentBase ? C.serverReadonlyHint : C.serverMissingHint;",
+    "    $(\"serverHint\").dataset.missing = currentBase ? 'false' : 'true';",
     "    for (const id of [\"serverLabel\", \"codeLabel\", \"login\", \"retry\", \"cancel\", \"manual\", \"reopen\", \"confirmHttp\", \"dismissHttp\"]) $(id).textContent = C[id];",
     "    for (const id of ['accountLabel', 'passwordLabel', 'captchaLabel', 'captchaRefresh', 'passwordLogin']) $(id).textContent = C[id];",
     "    const busy = checking || waiting || !!confirmationId || s.phase === 'signingIn';",
-    "    $('passwordLogin').disabled = busy;",
+    "    $('passwordLogin').disabled = busy || !currentBase;",
     "    $('modeBrowser').disabled = busy;",
     "    $('modePassword').disabled = busy;",
     "    $('account').disabled = busy;",
     "    $('password').disabled = busy;",
     "    $('captcha').disabled = busy;",
-    "    $('captchaRefresh').disabled = busy;",
+    "    $('captchaRefresh').disabled = busy || !currentBase;",
     "    $(\"server\").disabled = checking || waiting || !!confirmationId;",
     "    $(\"login\").hidden = passwordMode || waiting;",
-    "    $(\"login\").disabled = checking || waiting || !!confirmationId;",
+    "    $(\"login\").disabled = checking || waiting || !!confirmationId || !currentBase;",
     "    $(\"retry\").hidden = s.canRetry !== true || waiting || starting;",
     "    $(\"retry\").disabled = s.canRetry !== true || checking || waiting;",
     "    for (const id of [\"cancel\", \"reopen\", \"manualGroup\"]) $(id).hidden = !waiting;",
@@ -287,10 +292,11 @@ export function loginGatePage(nonce: string, chinese: boolean): string {
     "      next.focus(); next.click();",
     "    };",
     "  });",
-    "  $('captchaRefresh').onclick = () => { if ($('server').value.trim()) send('captcha', { base: $('server').value.trim() }); };",
+    "  $('captchaRefresh').onclick = () => { $('server').value = currentBase; if (currentBase && !$('captchaRefresh').disabled) send('captcha', { base: currentBase }); };",
     "  $('passwordLogin').onclick = () => {",
     "    if ($('passwordLogin').disabled) return;",
-    "    const base = $('server').value.trim();",
+    "    const base = currentBase;",
+    "    $('server').value = base;",
     "    const password = $('password').value;",
     "    if (!base || !$('account').value.trim() || !password) return;",
     "    const submissionId = hex();",
@@ -301,7 +307,8 @@ export function loginGatePage(nonce: string, chinese: boolean): string {
     "    send('passwordLogin', { submissionId, base });",
     "  };",
     "  $(\"login\").onclick = () => {",
-    "    if (!$(\"login\").disabled && $(\"server\").value.trim()) send(\"login\", { base: $(\"server\").value.trim() });",
+    "    $(\"server\").value = currentBase;",
+    "    if (!$(\"login\").disabled && currentBase) send(\"login\", { base: currentBase });",
     "  };",
     "  $(\"retry\").onclick = () => {",
     "    if (!$(\"retry\").disabled && !$(\"retry\").hidden) send(\"retry\");",

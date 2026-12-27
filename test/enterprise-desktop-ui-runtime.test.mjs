@@ -337,7 +337,12 @@ function electronFixture() {
         await mockReady
         if (!await contents.executeJavaScript('!!document.getElementById("server") && !!document.getElementById("login")')) return
         loginStarted = true
-        await contents.executeJavaScript('document.getElementById("server").value = ' + JSON.stringify(origin) + '; document.getElementById("server").dispatchEvent(new Event("input", { bubbles: true })); document.getElementById("login").click()')
+        // Downstream 二开 08: #server is read-only and prefilled from DSH_DESKTOP_ENTERPRISE_DEFAULT_BASE.
+        const ready = await contents.executeJavaScript('(async () => { const input = document.getElementById("server"); for (let i = 0; i < 100; i++) { if (input.value) return true; await new Promise(r => setTimeout(r, 20)) } return false })()')
+        if (!ready) throw new Error('Login gate did not prefill configured server address')
+        const loginState = await contents.executeJavaScript('({ readOnly: document.getElementById("server").readOnly, value: document.getElementById("server").value, disabled: document.getElementById("login").disabled })')
+        if (!loginState.readOnly || loginState.disabled || loginState.value !== origin) throw new Error('Unexpected read-only login gate state: ' + JSON.stringify({ ...loginState, expectedOrigin: origin }))
+        await contents.executeJavaScript('document.getElementById("login").click()')
       })().catch(error => finish(error))
     })
   })
@@ -481,6 +486,7 @@ function electronFixture() {
   const mockReady = importModule(pathToFileURL(join(process.env.DSH_ENTERPRISE_UI_PROJECT, 'scripts/mock-bisheng-enterprise.mjs')).href).then(async ({ createMockEnterpriseServer }) => {
     mock = createMockEnterpriseServer({ port: 0 })
     origin = await mock.listen()
+    process.env.DSH_DESKTOP_ENTERPRISE_DEFAULT_BASE = origin
   })
   app.on('will-quit', () => { void mock?.close() })
   mockReady.then(() => importModule(pathToFileURL(join(root, 'out/main/index.js')).href)).catch(error => finish(error))
