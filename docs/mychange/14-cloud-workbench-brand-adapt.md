@@ -21,7 +21,7 @@
 |---|---|
 | `packages/dsh-desktop-workbenches/client.js`（上游新增的 Agent 提示词） | 提示词里的 BISHENG → 三云Buddy、`bisheng://workbench/...` → `sanyunbuddy://workbench/...`；保留 `bisheng_cloud_workbench`、`.bisheng/`、`bisheng-app.yaml` 等内部标识 |
 | `scripts/downstream-public-overrides.mjs` | 更新 3 个公共文件的白名单 oid：`packages/dsh-desktop-workbenches/client.js`、`test/release-ci-scheduling.test.mjs`、`test/workbench-client.test.mjs` |
-| `scripts/web-runtime-version.mjs` | `WEB_HARNESS_VERSION` `0.2.3-alpha.3` → `0.3.0-rc.2`（跟随上游 `portedDshVersion`） |
+| `scripts/web-runtime-version.mjs` | `WEB_HARNESS_VERSION` `0.2.3-alpha.3` → `0.3.0-rc.2`（上游 `package.json` / `package-lock.json` 已把 `@deepseek-ai/dsh*` 锁到 `0.3.0-rc.2`，却漏改这个脚本；保持旧值会让 `checkWebHarnessVersion` 在 staging 时直接抛 `Expected @deepseek-ai/dsh@0.2.3-alpha.3`） |
 
 测试 12 个（`test/enterprise-*.test.*`、`test/release-ci-scheduling.test.mjs`、`test/workbench-client.test.mjs`）：断言同步为三云Buddy 文案、新旧协议与新旧 provider 路由。
 
