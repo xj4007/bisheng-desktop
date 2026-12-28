@@ -43,6 +43,8 @@ it('runs the enterprise login gate in an isolated real Electron renderer', async
   }
 }, 30_000)
 
+const layoutProbe = "(() => { const b = id => document.getElementById(id).getBoundingClientRect(); const p = b('password'), f = b('passwordFields'), a = b('passwordLogin'), h = b('serverHint'); return { passwordBottom: p.bottom, passwordFieldsBottom: f.bottom, buttonTop: a.top, hintHeight: h.height }; })()"
+
 const fixture = [
   "import assert from 'node:assert/strict'",
   "import { once, EventEmitter } from 'node:events'",
@@ -125,6 +127,22 @@ const fixture = [
   '    assert.equal(window.listenerCount("resize"), originalResize)',
   '    assert.equal(window.listenerCount("closed"), originalClosed)',
   '    console.log("PASS dispose-cleanup")',
+  '    for (const chinese of [true, false]) {',
+  '      const layoutGate = new EnterpriseLoginGateView(window, () => {}, { chinese })',
+  '      const layoutView = window.contentView.children.find(child => child instanceof WebContentsView)',
+  '      assert.ok(layoutView)',
+  '      await once(layoutView.webContents, "did-finish-load")',
+  '      const layoutEvaluate = source => layoutView.webContents.executeJavaScript(source)',
+  '      for (const base of ["https://enterprise.example", ""]) {',
+  '        layoutGate.update({ gateState: "locked", ...(base ? { base } : {}) })',
+  '        const layout = await layoutEvaluate(' + JSON.stringify(layoutProbe) + ')',
+  '        const evidence = JSON.stringify({ chinese, base, layout })',
+  '        assert.ok(layout.passwordBottom <= layout.passwordFieldsBottom + 0.5, "password field is clipped: " + evidence)',
+  '        assert.ok(layout.buttonTop - layout.passwordBottom >= 23, "actions overlap the password field: " + evidence)',
+  '      }',
+  '      layoutGate.dispose()',
+  '    }',
+  '    console.log("PASS field-layout")',
   "    const logoutGate = new EnterpriseLoginGateView(window, () => {})",
   "    const logoutView = window.contentView.children.find(child => child instanceof WebContentsView)",
   "    assert.ok(logoutView)",

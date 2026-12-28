@@ -128,14 +128,14 @@ const gateStyle = `
   /* Reserve space below the actions, not between the last input and its button. */
   #loginForm, #httpConfirmation {
     grid-area: 4 / 1;
-    --fields-height: calc(3 * (18px + 12px + 36px) + 2 * 24px);
+    --fields-height: calc(3 * (18px + 12px + 36px) + 2 * 24px + 6px + 18px);
     min-height: calc(var(--fields-height) + 24px + 36px);
   }
   #loginFields {
-    max-height: var(--fields-height);
     display: flex; flex-direction: column;
   }
-  #loginFields > :not(#passwordFields) { flex: none; }
+  /* 服务地址提示可能换行：输入区按内容撑开，由按钮下方留白吸收高度变化，不挤压密码框。 */
+  #loginFields > * { flex: none; }
   #passwordFields:has(#captchaRow:not([inert])) { --label-gap: 2px; --row-gap: 4px; }
   #passwordFields label { margin-bottom: var(--label-gap, 12px); }
   #passwordFields label { margin-top: var(--row-gap, 24px); }

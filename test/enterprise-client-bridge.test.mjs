@@ -216,6 +216,33 @@ describe('enterprise client desktop bridge behavior', () => {
     client.hooks.dispose()
   })
 
+  it.each([
+    ['en', 'Personal plan', 'Plan not configured. Contact your administrator.'],
+    ['zh', '个人版', '套餐尚未配置，请联系管理员']
+  ])('localizes the personal plan and unconfigured quota in the account menu (%s)', async (language, plan, hint) => {
+    const client = loadClient({}, language)
+    client.effects.get('enterprise: settings copy')()
+    client.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        connected: true,
+        user: { id: 'u1', username: 'xj4007', display_name: '小风' },
+        tenant: { tenant_type: 'personal' },
+        usage: { quota_unconfigured: true }
+      })
+    })
+    const slot = client.slots.find(entry => entry.options.id === 'desktop-account-menu')
+    const props = { ...slot.options.inject(), wide: true, openSettings: vi.fn() }
+    const view = () => render(client, slot.component, props)
+    view()
+    await tick()
+    accountMenu(view()).props.anchor.props.onClick()
+    const menu = text(accountMenu(view()))
+    expect(menu).toContain(plan)
+    expect(menu).toContain(hint)
+    client.hooks.dispose()
+  })
+
   it('forwards validated settings events once and releases both subscriptions on reload', () => {
     const subscription = subscriptions()
     const client = loadClient({ dshDesktopEnterprise: subscription.bridge })
