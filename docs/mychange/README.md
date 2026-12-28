@@ -23,6 +23,8 @@
 | `12-personal-account-login-slash.md` | 个人账号：兼容系统处理后的登录深链尾斜杠 |
 | `13-login-gate-server-readonly.md` | 启动登录门禁：平台地址只读并取部署配置（桌面端） |
 | `14-cloud-workbench-brand-adapt.md` | 适配上游 main：云端工作台等新功能的品牌、协议与门禁白名单适配 |
+| `15-login-gate-field-layout.md` | 启动登录门禁：地址提示不再挤压密码框（桌面端） |
+| `16-account-menu-plan-copy.md` | 账号菜单：个人版套餐与「未配置」提示文案（桌面端） |
 
 ## 什么时候写
 
