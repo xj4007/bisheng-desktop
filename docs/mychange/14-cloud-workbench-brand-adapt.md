@@ -9,7 +9,7 @@
 | 文件 | 改动 |
 |---|---|
 | `client.js` | 新增 `LEGACY_BISHENG_PROVIDER_ROUTE = 'bisheng-enterprise'` 与 `providerOwnerSelector()`；模型名解析与 `findTrigger` 同时认 `sanyunbuddy-enterprise` 与旧路由 |
-| `cloud-publish-tools.js`、`workbench-cloud.js`、`model-transport.js`、`desktop/workbench-link.ts`、`desktop/enterprise-request.ts`、`desktop/enterprise-service.ts` | 上游云端工作台新增的用户可见文案 BiSheng / BISHENG → 三云Buddy；`device_label` 缺省值改「三云Buddy」；`bisheng_cloud_workbench` 等内部标识不动 |
+| `cloud-publish-tools.js`、`workbench-cloud.js`、`model-transport.js`、`desktop/workbench-link.ts`、`desktop/enterprise-request.ts`、`desktop/enterprise-service.ts` | 上游云端工作台新增的用户可见文案 BiSheng / BISHENG → 三云Buddy；`device_label` 缺省值改「三云Buddy」；`desktop/workbench-link.ts` 版本冲突提示里的兜底发布链接 `bisheng://workbench/publish?...&rebase=online` → `sanyunbuddy://workbench/publish?...&rebase=online`；`bisheng_cloud_workbench` 等内部标识不动 |
 | `desktop/login-link.ts` | 上游新增的 `parseWorkbenchLink` / `workbenchLinkFromArgv` 改用 `[enterpriseLoginProtocol(), ...LEGACY_ENTERPRISE_LOGIN_PROTOCOLS]`：`sanyunbuddy://workbench/...` 与旧 `bisheng://workbench/...` 都接受 |
 | `desktop/login-controls/build.mjs` | 上游按「字母 + 8 笔 B 标」解析横版 logo 的 `<path d>`，二开横版 logo 是透明底词标 `<image>`，原逻辑会抛 `Unexpected BISHENG horizontal logo geometry`；改为取 `<image>` 标签（缺失则抛 `Missing 三云Buddy horizontal logo image`） |
 | `openai.js` | `parseSseEvents` 跟随上游补 `requestId` 参数 |

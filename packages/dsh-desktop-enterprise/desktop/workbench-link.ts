@@ -279,7 +279,7 @@ export async function handleWorkbenchLink(link: WorkbenchDeepLink, deps: {
     : { action: link.action, state: 'failed', message: error instanceof Error ? error.message : String(error) })
   // A conflict comes with the exact link to publish on top of the online version: nobody has to edit a URL by hand.
   const rebaseUrl = (() => {
-    try { const url = new URL(link.url); url.searchParams.set('rebase', 'online'); return url.toString() } catch { return `bisheng://workbench/publish?path=${encodeURIComponent(link.path)}&rebase=online` }
+    try { const url = new URL(link.url); url.searchParams.set('rebase', 'online'); return url.toString() } catch { return `sanyunbuddy://workbench/publish?path=${encodeURIComponent(link.path)}&rebase=online` }
   })()
   await inform(describeResult(result, deps.chinese), result.state === 'version_conflict' ? copy.rebaseLink(rebaseUrl) : undefined)
   return { outcome: 'done', action: link.action, result }
